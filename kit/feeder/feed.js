@@ -83,9 +83,6 @@ export function liveMood(s, weights) {
   return { ygg: YGG, kind: 'mood', emo, stance: s.mood.stance ?? null, weights: weights || (emo ? { [emo]: 1 } : {}) };
 }
 
-/** the one message a portrait gets besides `hello` (§4.2): how many sessions are in each state — numbers, never titles */
-export const liveCounts = (c) => ({ ygg: YGG, kind: 'counts', counts: { working: c.working | 0, delegating: c.delegating | 0, done: c.done | 0, needs: c.needs | 0, error: c.error | 0 } });
-
 /** the `hello` message (§4.2) */
 export const liveHello = (o = {}) => ({ ygg: YGG, kind: 'hello', slot: o.slot || 'presence', w: o.w || 360, h: o.h || 172, motion: o.motion || 'full' });
 

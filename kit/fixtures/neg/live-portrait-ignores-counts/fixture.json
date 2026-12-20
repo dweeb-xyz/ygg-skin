@@ -1,6 +1,0 @@
-{
- "base": "live-portrait",
- "patch": { "stage/main.live.html": [ ["else if (d.kind === 'counts') { st.counts = d.counts; }", "else if (d.kind === 'counts') { /* ignored */ }"] ] },
- "expect": ["run.portrait"],
- "why": "a portrait that does not react to the counts it is fed"
-}

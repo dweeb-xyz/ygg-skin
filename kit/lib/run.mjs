@@ -277,38 +277,6 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
       R('run.looks', true, `skipped: only look "${looks[0]}" was run`);
     }
 
-    // the portrait slot (live): main's stage again at 64×64, told slot "portrait", fed counts only — it must react to needs, working, done
-    if (kind === 'live' && manifest.slots.includes('portrait') && slotFiles.main) {
-      const size = { w: 64, h: 64 };
-      const look = looks[0];
-      const tag = `${lookTag(look)} ${size.w}x${size.h}`;
-      phase = `portrait ${tag}`;
-      const nC = cons.length;
-      const nN = net.length;
-      const r = await begin('main', size, 'full', 'portrait');
-      if (!r.ok) R(`run.portrait[${tag}]`, false, r.why);
-      else {
-        const zero = { working: 0, delegating: 0, done: 0, needs: 0, error: 0 };
-        const send = (c) => page.evaluate((x) => window.kit.counts(x), { ...zero, ...c });
-        await send({});
-        await wait(settle);
-        const z1 = await shotOf();
-        await wait(Math.max(200, settle / 2));
-        const nP = await diff(z1, await shotOf());
-        const seenP = [];
-        const flat = [];
-        for (const [name, c, must] of [['needs', { needs: 2 }, true], ['working', { working: 2 }, true], ['done', { done: 1 }, true], ['delegating', { delegating: 2 }, false], ['error', { error: 1 }, false]]) {
-          await send(c);
-          await wait(settle);
-          const d = await diff(z1, await shotOf());
-          seenP.push(`${name} ${show(d)}`);
-          if (must && !bigger(d, nP)) flat.push(name);
-        }
-        const bad = [...cons.slice(nC).slice(0, 2), ...net.slice(nN).slice(0, 2)];
-        R(`run.portrait[${tag}]`, flat.length === 0 && bad.length === 0, bad.length ? bad.join(' | ') : flat.length ? `at ${size.w}×${size.h} the counts for ${flat.join(' and ')} look like no counts — ${seenP.join(' · ')}` : `reacts to counts only: ${seenP.join(' · ')}`);
-      }
-    }
-
     // the home slot (the small round figure): ready and clean at 56×56, and it must still show working and error
     if (slotFiles.home) {
       for (const look of looks) {

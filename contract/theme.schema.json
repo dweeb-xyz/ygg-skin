@@ -108,50 +108,6 @@
           ]
         }
       }
-    },
-    "states": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "optional: the colour of each state in the app-drawn lists (a skin that claims `lists`); a missing state falls back to success / active / danger / info / dim",
-      "properties": {
-        "idle": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "working": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "delegating": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "done": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "error": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "in": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "out": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        },
-        "needs": {
-          "type": "string",
-          "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$"
-        }
-      }
-    },
-    "accent": {
-      "type": "string",
-      "pattern": "^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\\([0-9., %/-]+\\))$",
-      "description": "optional: the highlight of the app-drawn lists (scan line, glow)"
     }
   }
 }

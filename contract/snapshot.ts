@@ -15,7 +15,7 @@ export type State = 'idle' | 'working' | 'delegating' | 'done' | 'error' | 'in' 
 export type Pose = State | 'speaking' | 'listening';
 export type Emo = 'calm' | 'curious' | 'focused' | 'determined' | 'frustrated' | 'proud' | 'happy';
 export type Stance = 'sarcastic' | 'deadpan';
-export type Slot = 'presence' | 'home' | 'main' | 'portrait' | 'lists';
+export type Slot = 'presence' | 'home' | 'main';
 export type Motion = 'full' | 'reduce';
 
 /** holds in ms. `error` has none: it is held until the next run starts (see `nextStamps`). */
@@ -78,8 +78,7 @@ export type Snapshot = {
 };
 
 // ---- messages to and from a live (script) stage — contract §4.2 --------------------------------------------------
-/** the frame's place: presence, dock (presence in the hands-free strip), home, main, or portrait (main's stage again at ~64 px) */
-export type LiveHello = { ygg: 'skin/1'; kind: 'hello'; slot: 'presence' | 'dock' | 'home' | 'main' | 'portrait'; w: number; h: number; motion: Motion };
+export type LiveHello = { ygg: 'skin/1'; kind: 'hello'; slot: Slot | 'dock'; w: number; h: number; motion: Motion };
 export type LiveSnap = {
   ygg: 'skin/1';
   kind: 'snap';
@@ -95,9 +94,6 @@ export type LiveSnap = {
 };
 export type LiveMood = { ygg: 'skin/1'; kind: 'mood'; emo: Emo | null; stance: Stance | null; weights: Partial<Record<Emo, number>> };
 export type LiveLevels = { ygg: 'skin/1'; kind: 'levels'; mouth: number; mic: number }; // 0..1
-/** portrait slot only: how many sessions are in each state — numbers, never titles */
-export type StateCounts = { working: number; delegating: number; done: number; needs: number; error: number };
-export type LiveCounts = { ygg: 'skin/1'; kind: 'counts'; counts: StateCounts };
 export type StageReady = { ygg: 'skin/1'; kind: 'ready' };
 export type StagePerf = { ygg: 'skin/1'; kind: 'perf'; fps: number };
 
@@ -221,15 +217,13 @@ export function liveMessage(s: Snapshot): LiveSnap {
 }
 
 export const liveHello = (slot: LiveHello['slot'], w: number, h: number, motion: Motion): LiveHello => ({ ygg: 'skin/1', kind: 'hello', slot, w, h, motion });
-/** the one message a portrait gets besides `hello`: built field by field, so nothing else can ride along */
-export const liveCounts = (c: StateCounts): LiveCounts => ({ ygg: 'skin/1', kind: 'counts', counts: { working: c.working, delegating: c.delegating, done: c.done, needs: c.needs, error: c.error } });
 export const liveLevels = (mouth: number, mic: number): LiveLevels => ({ ygg: 'skin/1', kind: 'levels', mouth, mic });
 export const liveMood = (m: Snapshot['mood'], weights: LiveMood['weights'] = m.emo ? { [m.emo]: 1 } : {}): LiveMood => ({ ygg: 'skin/1', kind: 'mood', emo: m.emo, stance: m.stance, weights });
 
 /** what a drawn stage's <html> carries (contract §4.1): data-* attributes and the counts as variables.
  *  `data-needs` / `data-kbd` are `1` or absent; `data-emo` / `data-stance` only while speaking, else absent. */
 export type DrawnWrite = { attrs: Record<string, string>; vars: Record<string, string> };
-export function drawnAttrs(s: Snapshot, o: { slot: Exclude<LiveHello['slot'], 'portrait'>; motion: Motion }): DrawnWrite {
+export function drawnAttrs(s: Snapshot, o: { slot: LiveHello['slot']; motion: Motion }): DrawnWrite {
   const attrs: Record<string, string> = {
     'data-slot': o.slot,
     'data-motion': o.motion,
