@@ -1,0 +1,15 @@
+{
+ "base": "live-main",
+ "patch": {
+  "stage/main.live.html": [
+   [
+    "setInterval(function () { parent.postMessage({ ygg: 'skin/1', kind: 'perf', fps: frames }, '*'); frames = 0; }, 1000);",
+    ""
+   ]
+  ]
+ },
+ "expect": [
+  "run.perf"
+ ],
+ "why": "a main stage that never sends perf (the host would drop it after 10 s)"
+}

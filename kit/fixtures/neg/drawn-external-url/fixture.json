@@ -1,5 +1,13 @@
 {
  "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    ".eye  { fill: var(--eye); }",
+    ".eye  { fill: var(--eye); background: url(https://example.invalid/eye.png); }"
+   ]
+  ]
+ },
  "expect": [
   "drawn.no-external"
  ],

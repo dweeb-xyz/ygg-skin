@@ -19,11 +19,12 @@ svg { display: block; width: 100%; height: 100%; }
 [data-pose="in"]         { --body: #5fd3d3; }
 [data-pose="out"]        { --body: #5f8bd3; }
 [data-pose="error"]      { --body: #ff6b6b; }
-[data-pose="needs"]      { --body: #b58bff; }
 [data-pose="speaking"]   { --body: #7ee0a0; }
 [data-pose="listening"]  { --body: #ffd66b; }
 
-.body { fill: var(--body); transition: fill .2s; }
+.body { fill: var(--body); }
+/* a state change cross-fades in 250 ms — and is a cut under reduced motion (the host writes data-motion) */
+[data-motion="full"] .body { transition: fill .25s; }
 .eye  { fill: var(--eye); }
 
 /* a pose = one group of marks shown: [data-pose=x] .p-x */
@@ -34,7 +35,6 @@ svg { display: block; width: 100%; height: 100%; }
 [data-pose="in"]         .p-in,
 [data-pose="out"]        .p-out,
 [data-pose="error"]      .p-error,
-[data-pose="needs"]      .p-needs,
 [data-pose="listening"]  .p-listening { display: inline; }
 [data-pose="idle"] .p-idle, :root:not([data-pose]) .p-idle { display: inline; }
 [data-pose="speaking"] .p-idle { display: inline; }
@@ -43,6 +43,13 @@ svg { display: block; width: 100%; height: 100%; }
 .mouth { fill: var(--eye); transform-box: fill-box; transform-origin: center; transform: scaleY(0.15); }
 [data-pose="speaking"] .mouth { transform: scaleY(calc(0.15 + var(--v) * 2.2)); }
 [data-pose="speaking"][data-emo="happy"] .mouth, [data-pose="speaking"][data-emo="proud"] .mouth { rx: 9px; }
+
+/* "needs you" is an overlay, not a pose: a mark over idle / done / working while data-needs is set */
+.needs-mark { display: none; }
+[data-needs] .needs-mark { display: inline; }
+
+/* badge size (≤ 56 px): the same stage, simplified — no satellites, no mouth, a thicker ring */
+[data-slot="badge"] .sat, [data-slot="badge"] .mouth { display: none; }
 
 /* the ring around the face listens: it breathes with the mic level */
 .ring { fill: none; stroke: var(--body); stroke-width: 4; opacity: 0; transform-box: fill-box; transform-origin: center; }
@@ -55,7 +62,7 @@ svg { display: block; width: 100%; height: 100%; }
 [data-pose="delegating"] .sat3 { opacity: clamp(0, calc(var(--subs, 0) - 2), 1); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .face { animation: breathe 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  [data-motion="full"] .face { animation: breathe 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
   @keyframes breathe { 50% { transform: scale(1.025); } }
 }
 </style>
@@ -75,10 +82,10 @@ svg { display: block; width: 100%; height: 100%; }
     <g class="p p-in">      <path d="M180 62 v30 m-12 -12 l12 12 l12 -12" stroke="#14213d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
     <g class="p p-out">     <path d="M180 94 v-30 m-12 12 l12 -12 l12 12" stroke="#14213d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
     <g class="p p-error">   <path d="M158 66 l44 36 m0 -36 l-44 36" stroke="#14213d" stroke-width="7" fill="none" stroke-linecap="round"/></g>
-    <g class="p p-needs">   <circle class="eye" cx="162" cy="76" r="7"/><circle class="eye" cx="198" cy="76" r="7"/><path d="M166 56 q14 -10 28 0" stroke="#14213d" stroke-width="4" fill="none" stroke-linecap="round"/></g>
     <g class="p p-listening"><circle class="eye" cx="162" cy="76" r="8"/><circle class="eye" cx="198" cy="76" r="8"/></g>
     <rect class="mouth" x="166" y="104" width="28" height="10" rx="5"/>
   </g>
+  <g class="needs-mark"><circle cx="228" cy="44" r="15" fill="#b58bff"/><path d="M228 36 v10 M228 51 v2" stroke="#14213d" stroke-width="4" stroke-linecap="round"/></g>
 </svg>
 </body>
 </html>

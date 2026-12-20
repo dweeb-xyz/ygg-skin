@@ -27,7 +27,7 @@ try {
   const page = await browser.newPage({ viewport: { width: w + 40, height: h + 40 } });
   await page.goto(`http://127.0.0.1:${server.port}/host.html`);
   await page.waitForFunction('window.kitReady === true');
-  const r = await page.evaluate(([k, src, ww, hh]) => window.kit.begin(k, src, ww, hh, 3), [manifest.kind, `/api/skin/${sha256}/${manifest.slots.presence}`, w, h]);
+  const r = await page.evaluate(([k, src, ww, hh]) => window.kit.begin(k, src, ww, hh, { factor: 3 }), [manifest.kind, `/api/skin/${sha256}/${manifest.slots.presence}`, w, h]);
   if (!r.ok) throw new Error('stage not ready: ' + r.why);
   await page.evaluate(([p, l]) => window.kit.show(p, { look: l, mouth: 0.5 }), [pose, look]);
   await page.waitForTimeout(manifest.kind === 'live' ? 1500 : 300);

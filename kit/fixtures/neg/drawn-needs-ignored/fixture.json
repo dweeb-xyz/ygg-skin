@@ -1,0 +1,15 @@
+{
+ "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "[data-needs] .needs-mark { display: inline; }",
+    ""
+   ]
+  ]
+ },
+ "expect": [
+  "run.needs"
+ ],
+ "why": "the stage never draws the needs overlay (ignores data-needs)"
+}

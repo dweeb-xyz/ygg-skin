@@ -1,8 +1,15 @@
 {
  "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "<html data-kind=\"drawn\" lang=\"en\">",
+    "<html lang=\"en\">"
+   ]
+  ]
+ },
  "expect": [
   "drawn.data-kind"
  ],
- "also": [],
  "why": "no data-kind=\"drawn\" on <html>"
 }

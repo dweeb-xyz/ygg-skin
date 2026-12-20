@@ -1,5 +1,13 @@
 {
  "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "transform: scaleY(calc(0.15 + var(--v) * 2.2));",
+    "transform: scaleY(0.15);"
+   ]
+  ]
+ },
  "expect": [
   "run.mouth"
  ],

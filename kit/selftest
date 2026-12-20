@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 const jobs = Number(args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : 3);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const slow = args.find((a) => a.startsWith('--slow-host'));
-const bases = { template: resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok'), stageless: resolve(here, 'fixtures/stageless') };
+const bases = { template: resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok'), 'live-main': resolve(here, 'fixtures/live-main'), stageless: resolve(here, 'fixtures/stageless') };
 const negDir = resolve(here, 'fixtures/neg');
 const work = mkdtempSync(join(tmpdir(), 'ygg-skin-selftest-'));
 const results = [];
@@ -54,6 +54,15 @@ function build(name) {
     if (!f.isFile() || f.name === 'fixture.json') continue;
     const rel = join(f.parentPath ? f.parentPath.slice(join(negDir, name).length + 1) : '', f.name);
     cpSync(join(negDir, name, rel), join(dest, rel));
+  }
+  // patch: { file: [[old, new], …] } applied to the base's file (so a fixture cannot go stale against its base)
+  for (const [p, pairs] of Object.entries(meta.patch || {})) {
+    let t = readFileSync(join(dest, p), 'utf8');
+    for (const [a, b] of pairs) {
+      if (!t.includes(a)) throw new Error(`fixture ${name}: patch text not found in ${p}: ${a.slice(0, 50)}`);
+      t = t.replace(a, b);
+    }
+    writeFileSync(join(dest, p), t);
   }
   for (const d of meta.delete || []) rmSync(join(dest, d), { force: true });
   for (const [p, n] of Object.entries(meta.pad || {})) appendFileSync(join(dest, p), `<!-- ${'x'.repeat(n)} -->\n`);
@@ -96,10 +105,14 @@ const sync = () => {
     const s = JSON.parse(readFileSync(join(here, 'feeder/story.json'), 'utf8'));
     const sorted = s.steps.every((st, i) => i === 0 || s.steps[i - 1].at <= st.at);
     const names = new Set(s.steps.map((x) => x.snap.state.pose));
-    const want = ['idle', 'working', 'delegating', 'done', 'in', 'out', 'error', 'needs', 'listening', 'speaking'];
+    const want = ['idle', 'working', 'delegating', 'done', 'in', 'out', 'error', 'listening', 'speaking'];
+    const overlay = (st) => s.steps.filter((x) => x.snap.needs && x.snap.state.main === st).length;
+    const feelings = new Set(s.steps.map((x) => x.snap.mood.emo).filter(Boolean));
+    const sarcastic = s.steps.some((x) => x.snap.mood.stance === 'sarcastic');
     const missing = want.filter((p) => !names.has(p));
-    const okT = s.duration_ms === 31000 && sorted && !missing.length && s.tracks.mic.values.length === 50 && s.tracks.mouth.values.length === 75;
-    report(okT, 'story.json', okT ? `${s.steps.length} steps, 31 s, mic ${s.tracks.mic.values.length} + mouth ${s.tracks.mouth.values.length} samples` : `bad story (missing poses: ${missing.join(',') || 'none'})`);
+    const stateRule = s.steps.every((x) => !x.snap.needs || ['idle', 'done', 'working'].includes(x.snap.state.main)); // needs waits during error/in/out/delegating
+    const okT = s.duration_ms === 31000 && sorted && !missing.length && s.tracks.mic.values.length === 50 && s.tracks.mouth.values.length === 75 && overlay('idle') && overlay('working') && overlay('done') && stateRule && feelings.size >= 3 && sarcastic;
+    report(okT, 'story.json', okT ? `${s.steps.length} steps, 31 s, needs overlay over idle/working/done, ${feelings.size} feelings + sarcastic, mic ${s.tracks.mic.values.length} + mouth ${s.tracks.mouth.values.length} samples` : `bad story (missing poses: ${missing.join(',') || 'none'})`);
   } catch (e) {
     report(false, 'story.json', String(e.message));
   }

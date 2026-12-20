@@ -13,6 +13,8 @@ const snap = (main, o = {}) => {
   return {
     v: 1,
     state: { main, pose, since: 0 },
+    needs: !!o.needs, // the overlay (spec §3.2): on over idle/done/working only
+    kbd: false,
     voice: { ...voiceIdle, ...(o.voice || {}) },
     mood: { emo: null, stance: null, ...(o.mood || {}) },
     counts: { subs: 0, needs: 0, ...(o.counts || {}) },
@@ -21,22 +23,29 @@ const snap = (main, o = {}) => {
 };
 const listening = { link: 'ready', mode: 'free', turnOpen: true, tone: 'heard', listening: true };
 const speaking = { link: 'ready', mode: 'free', tone: 'speaking', badge: 'speaking', speech: 'playing', speaking: true };
+const one = { needs: 1 }; // one card waiting
+const spk = (main, emo, stance = null, weights) => ({ snap: snap(main, { pose: 'speaking', voice: speaking, mood: { emo, stance } }), weights });
 
+// the timeline of spec §8.3, following the state rule §3.2
 const steps = [
   { at: 0, name: 'idle', snap: snap('idle') },
   { at: 3000, name: 'working', snap: snap('working', { voice: { tone: 'working' } }) },
-  { at: 7000, name: 'delegating', snap: snap('delegating', { counts: { subs: 1 } }) },
-  { at: 8500, name: 'delegating', snap: snap('delegating', { counts: { subs: 2 } }) },
-  { at: 10000, name: 'delegating', snap: snap('delegating', { counts: { subs: 1 } }) },
-  { at: 11000, name: 'done', snap: snap('done') },
-  { at: 13000, name: 'in', snap: snap('in') },
-  { at: 15500, name: 'out', snap: snap('out') },
-  { at: 19500, name: 'error', snap: snap('error') },
-  { at: 23500, name: 'needs', snap: snap('needs', { counts: { needs: 1 } }) },
-  { at: 25000, name: 'needs', snap: snap('needs', { counts: { needs: 1 }, voice: { link: 'connecting', mode: 'free' } }) },
-  { at: 26000, name: 'listening', snap: snap('idle', { pose: 'listening', voice: listening }) },
-  { at: 28000, name: 'speaking', snap: snap('idle', { pose: 'speaking', voice: speaking, mood: { emo: 'happy' } }) },
-  { at: 29500, name: 'speaking', snap: snap('idle', { pose: 'speaking', voice: speaking, mood: { emo: 'proud' } }) },
+  { at: 5000, name: 'working+needs', snap: snap('working', { needs: true, counts: one, voice: { tone: 'working' } }) },
+  { at: 7000, name: 'delegating', snap: snap('delegating', { counts: { subs: 1, ...one } }) }, // needs waits
+  { at: 8500, name: 'delegating', snap: snap('delegating', { counts: { subs: 2, ...one } }) },
+  { at: 10000, name: 'delegating', snap: snap('delegating', { counts: { subs: 1, ...one } }) },
+  { at: 11000, name: 'done+needs', snap: snap('done', { needs: true, counts: one }) },
+  { at: 14200, name: 'idle+needs', snap: snap('idle', { needs: true, counts: one }) },
+  { at: 15000, name: 'in', snap: snap('in', { counts: one }) },
+  { at: 17500, name: 'out', snap: snap('out', { counts: one }) },
+  { at: 21500, name: 'error', snap: snap('error', { counts: one }) }, // held until the next run starts
+  { at: 24500, name: 'working+needs', snap: snap('working', { needs: true, counts: one, voice: { tone: 'working' } }) },
+  { at: 26000, name: 'listening', snap: snap('done', { pose: 'listening', voice: listening }) }, // the card was answered
+  { at: 28000, name: 'speaking', ...spk('done', 'calm', null, { calm: 1 }) },
+  { at: 28800, name: 'speaking', ...spk('done', 'curious', null, { calm: 0.25, curious: 0.75 }) },
+  { at: 29200, name: 'speaking', ...spk('idle', 'curious', null, { curious: 1 }) }, // the done hold (3.2 s) ends
+  { at: 29600, name: 'speaking', ...spk('idle', 'proud', null, { curious: 0.2, proud: 0.8 }) },
+  { at: 30300, name: 'speaking', ...spk('idle', 'proud', 'sarcastic', { proud: 1 }) },
   { at: 31000, name: 'end', snap: snap('idle', { voice: { link: 'ready', mode: 'free', turnOpen: true } }) },
 ];
 
@@ -66,7 +75,7 @@ const story = {
   spec: 'ygg-skin/1 §8.3',
   duration_ms: 31000,
   step_ms: STEP,
-  note: 'steps = full snapshots (without `look`, which the feeder adds) applied at `at` ms; tracks = levels sampled every step_ms from `from` ms, 0 outside a track',
+  note: 'steps = full snapshots (without `look`, which the feeder adds) applied at `at` ms (a `weights` on a step rides the `mood` message); tracks = levels sampled every step_ms from `from` ms, 0 outside a track. State rule: spec §3.2.',
   steps,
   tracks: {
     mic: { from: 26000, values: track(2000, { gap: 0.3, peak: 0.8 }) },

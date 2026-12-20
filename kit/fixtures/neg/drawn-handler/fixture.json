@@ -1,8 +1,15 @@
 {
  "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "<circle class=\"ring\"",
+    "<circle onclick=\"alert(1)\" class=\"ring\""
+   ]
+  ]
+ },
  "expect": [
   "drawn.no-handlers"
  ],
- "also": [],
  "why": "an onclick= attribute in a drawn stage"
 }

@@ -1,5 +1,13 @@
 {
  "base": "live-ok",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "<script>",
+    "<script src=\"https://cdn.example.invalid/three.min.js\"></script>\n<script>"
+   ]
+  ]
+ },
  "expect": [
   "live.single-file"
  ],

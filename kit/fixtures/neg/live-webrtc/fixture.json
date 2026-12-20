@@ -1,5 +1,13 @@
 {
  "base": "live-ok",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "var st =",
+    "var RTC = typeof RTCPeerConnection;\nvar st ="
+   ]
+  ]
+ },
  "expect": [
   "live.no-webrtc"
  ],

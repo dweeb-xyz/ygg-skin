@@ -1,0 +1,15 @@
+{
+ "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "[data-motion=\"full\"] .body { transition: fill .25s; }",
+    ".body { transition: fill .25s; }"
+   ]
+  ]
+ },
+ "expect": [
+  "run.motion"
+ ],
+ "why": "a 250 ms fade that also runs under data-motion=\"reduce\" (should be a cut)"
+}

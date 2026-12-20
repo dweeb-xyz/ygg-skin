@@ -18,10 +18,12 @@ preview.webp         3:2, ≤ 200 KB — made by `kit/make-preview.mjs`
 
 ## The loop
 1. Edit `stage/presence.html`. Everything you draw is selected by what the host writes on `<html>`:
-   `data-pose` (idle working delegating done error needs in out speaking listening), `data-state`, `data-look`,
+   `data-pose` (idle working delegating done error in out speaking listening), `data-state`, `data-look`,
+   `data-needs` (`1` while the **needs-you overlay** is on — an overlay over idle/done/working, not a pose),
    `data-emo` + `data-stance` (only while speaking; **absent otherwise — treat absent as calm/sincere**), `data-link`,
-   and the numbers `--v` (mouth 0..1), `--m` (mic 0..1), `--subs`, `--needs`. Draw states with selectors:
-   `[data-pose=working] .eyes { … }`.
+   `data-kbd` (keyboard open), `data-slot` (`presence`, `dock`, `badge`, `main` — simplify yourself at badge size),
+   `data-motion` (`full`/`reduce`), and the numbers `--v` (mouth 0..1), `--m` (mic 0..1), `--subs`, `--needs`.
+   Draw states with selectors: `[data-pose=working] .eyes { … }`, `[data-needs] .mark { … }`.
 2. Run the kit: `kit/check <your skin dir> --fast` (add `--slow-host` on a loaded machine). One line per check; fix every
    `FAIL`. `--static` is instant and needs no browser. `kit/check` writes `conformance.json` (commit it).
 3. Regenerate the picker image when the look changes: `kit/make-preview.mjs <skin dir> [--look id] [--pose idle]`.
@@ -35,7 +37,10 @@ preview.webp         3:2, ≤ 200 KB — made by `kit/make-preview.mjs`
 - **≤ 300 KB** per stage file (decimal). Ready at `load`: no waiting for fonts or images that are not inline.
 - **Every pose you list in `skin.json` `poses` must look different from `idle`** (more than 0.2 % of the frame's pixels),
   at both frame sizes 360×172 and 412×260, for every look. A pose you do not list is drawn as its fallback
-  (delegating→working, in/out→done, needs/listening/speaking→idle); the mouth still moves with `--v`.
+  (delegating→working, in/out→done, listening/speaking→idle); the mouth still moves with `--v`. Listing `needs` means
+  you draw the overlay: it must show over `idle` **and** over `working`.
+- **Reduced motion is a cut**: put every transition under `[data-motion="full"]` (the kit sets `data-motion="reduce"`,
+  changes the state and fails a stage that still runs a CSS transition). A state change otherwise cross-fades in 250 ms.
 - **Looks differ from each other**; **mouth 0 and 1 differ while speaking** (if you read channel `levels`).
 - **Scale to the frame**: the frame is ≈ 360×172…412×260; use `viewBox` + `preserveAspectRatio="xMidYMid meet"`.
 - Theme files: only `--oz-*` keys, colours/lengths, no `url(`. Words: ≤ 40 characters, keys from `kit/words-keys.json`.
@@ -48,5 +53,12 @@ Add `{ "id": "<look>", "name": "…" }` to `looks`, a `themes/<look>.json`, and 
 checks that the looks render differently from each other.
 
 ## Live skins (three.js etc.)
-A different kind (`"kind": "live"`): one HTML file with inline script, fed by `postMessage` (§4.2), never text, ≤ 16 MB,
-`ready` ≤ 3 s after `load`. See `kit/fixtures/live-ok/` for the smallest working stage. No network, no WebRTC.
+A different kind (`"kind": "live"`): one HTML file with inline script, fed by `postMessage` (§4.2: `hello {slot,w,h,motion}`,
+`snap`, `mood {emo,stance,weights}`, `levels`), never text, ≤ 16 MB, `ready` ≤ 3 s after `load`, and `perf {fps}` once a second.
+See `kit/fixtures/live-ok/` (a presence stage) and `kit/fixtures/live-main/` (a full-screen main stage, `slots.main`) for the
+smallest working stages. No network, no WebRTC. A **main** stage is a portrait page (360×640…412×915): subject in the upper
+half, the lower half calm and dark (the kit measures it), ≥ 15 fps. Live skins ship round `badge/<look>-<pose>.webp` stills.
+
+## A skin with no stage
+`"slots": {}`, `"looks": []`, `"poses": []`, `"channels": []`: only themes (`themes/<id>.json` = `{ "name", "vars": { "--oz-*": … } }`,
+plus `defaultTheme`) and `words.json`. `kit/check` runs the static checks only. See `kit/fixtures/stageless/`.

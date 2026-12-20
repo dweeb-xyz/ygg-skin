@@ -1,10 +1,18 @@
 {
  "base": "live-ok",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "frame();\nsetInterval",
+    "frame();\nfetch('/beacon?from=stage').catch(function(){});\nsetInterval"
+   ]
+  ]
+ },
  "expect": [
   "run.network"
  ],
  "also": [
   "run.console"
  ],
- "why": "a live stage that fetches (CSP connect-src blocks it; the kit sees the request and the console error)"
+ "why": "a live stage that fetches (CSP connect-src blocks it; the kit sees the CSP refusal and the console error)"
 }

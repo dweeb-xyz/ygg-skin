@@ -1,8 +1,15 @@
 {
  "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "</body>",
+    "<script>document.title=\"x\"</script></body>"
+   ]
+  ]
+ },
  "expect": [
   "drawn.no-script"
  ],
- "also": [],
  "why": "a <script> in a drawn stage"
 }

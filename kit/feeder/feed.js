@@ -4,12 +4,13 @@
 //
 //   import { feed } from './feed.js';
 //   const story = await (await fetch('story.json')).json();
-//   const run = feed(iframe, 'drawn' | 'live', story, { speed: 1, look: 'mochi' });
+//   const run = feed(iframe, 'drawn' | 'live', story, { speed: 1, look: 'mochi', slot: 'presence', w: 360, h: 172, motion: 'full' });
 //   const r = await run.ready;   // { ok, ms, why? }   drawn: at load; live: 'ready' within 3 s of load
 //   const d = await run.done;    // { ok, errors: [], steps }    resolves when the story has ended (or stop())
 //
 // drawn: the frame must be same-origin (sandbox="allow-same-origin") — writes data-* + --v/--m/--subs/--needs on
-//        its <html> (§4.1). live: postMessage (§4.2) — hello, snap on every change, levels per frame, never text.
+//        its <html> (§4.1). live: postMessage (§4.2) — hello {slot,w,h,motion}, snap on every change, mood on every
+//        change of feeling, levels at least every 40 ms while non-zero, never text; the stage's `perf` is collected.
 
 export const YGG = 'skin/1';
 export const POSES = ['idle', 'working', 'delegating', 'done', 'error', 'needs', 'in', 'out', 'speaking', 'listening'];
@@ -17,15 +18,23 @@ const READY_MS = 3000; // a live stage says `ready` within this long after `load
 
 const CAPS = { delegating: true, error: true, fileIn: true, fileOut: true, levels: true, mood: true };
 
-/** a full snapshot (§3.1) for one pose — what the kit shows a stage to compare poses */
+/** a full snapshot (§3.1) for one pose — what the kit shows a stage to compare poses.
+ *  pose 'needs' = the needs overlay (§3.2): over opts.over (default 'idle', or 'working'/'done'). */
 export function snapshotFor(pose, o = {}) {
+  return fixPose(snapshotRaw(pose, o));
+}
+function snapshotRaw(pose, o) {
+  const overlay = pose === 'needs';
+  const base = overlay ? o.over || 'idle' : pose;
   const speaking = pose === 'speaking';
   const listening = pose === 'listening';
-  const work = speaking || listening ? 'idle' : pose;
+  const work = speaking || listening ? 'idle' : base;
   return {
     v: 1,
     look: o.look || 'default',
-    state: { main: work, pose, since: 0 },
+    state: { main: work, pose: work, since: 0 },
+    needs: overlay,
+    kbd: !!o.kbd,
     voice: {
       link: speaking || listening ? 'ready' : 'off',
       mode: speaking || listening ? 'free' : 'text',
@@ -38,9 +47,15 @@ export function snapshotFor(pose, o = {}) {
       listening,
     },
     mood: { emo: speaking ? o.emo || 'happy' : null, stance: null },
-    counts: { subs: pose === 'delegating' ? 2 : 0, needs: pose === 'needs' ? 1 : 0 },
+    counts: { subs: pose === 'delegating' ? 2 : 0, needs: overlay ? 1 : 0 },
     caps: CAPS,
   };
+}
+// the pose field follows the voice: speaking / listening win over the work state
+function fixPose(s) {
+  if (s.voice.speaking) s.state.pose = 'speaking';
+  else if (s.voice.listening) s.state.pose = 'listening';
+  return s;
 }
 
 /** the `snap` message a live stage gets (§4.2): never text */
@@ -50,26 +65,42 @@ export function liveSnap(s) {
     kind: 'snap',
     look: s.look,
     state: s.state.main,
+    since: s.state.since,
     pose: s.state.pose,
+    needs: !!s.needs,
+    kbd: !!s.kbd,
     voice: { speaking: !!s.voice.speaking, listening: !!s.voice.listening, link: s.voice.link },
     mood: { emo: s.mood.emo ?? null, stance: s.mood.stance ?? null },
     counts: { subs: s.counts.subs, needs: s.counts.needs },
   };
 }
 
+/** the `mood` message (§4.2): the feeling and its weights over the seven feelings */
+export function liveMood(s, weights) {
+  const emo = s.mood.emo ?? null;
+  return { ygg: YGG, kind: 'mood', emo, stance: s.mood.stance ?? null, weights: weights || (emo ? { [emo]: 1 } : {}) };
+}
+
+/** the `hello` message (§4.2) */
+export const liveHello = (o = {}) => ({ ygg: YGG, kind: 'hello', slot: o.slot || 'presence', w: o.w || 360, h: o.h || 172, motion: o.motion || 'full' });
+
 const root = (frame) => frame.contentDocument && frame.contentDocument.documentElement;
 
 /** drawn: write the snapshot on the stage's <html> (§4.1). `text` (if given) goes to data-ygg-text elements as textContent */
-export function applyDrawn(frame, s) {
+export function applyDrawn(frame, s, o = {}) {
   const html = root(frame);
   if (!html) throw new Error('frame document not reachable (a drawn frame needs sandbox="allow-same-origin")');
   const set = (k, v) => (v == null || v === '' ? html.removeAttribute(k) : html.setAttribute(k, String(v)));
   const speaking = s.state.pose === 'speaking';
+  set('data-slot', o.slot);
+  set('data-motion', o.motion);
   set('data-look', s.look);
   set('data-pose', s.state.pose);
   set('data-state', s.state.main);
   set('data-emo', speaking ? s.mood.emo : null);
   set('data-stance', speaking ? s.mood.stance : null);
+  set('data-needs', s.needs ? '1' : null);
+  set('data-kbd', s.kbd ? '1' : null);
   set('data-link', s.voice.link);
   html.style.setProperty('--subs', String(s.counts.subs));
   html.style.setProperty('--needs', String(s.counts.needs));
@@ -92,8 +123,9 @@ export function setLevels(frame, kind, mouth, mic) {
   } else frame.contentWindow.postMessage({ ygg: YGG, kind: 'levels', mouth, mic }, '*');
 }
 
-export function applySnap(frame, kind, s) {
-  if (kind === 'drawn') applyDrawn(frame, s);
+/** o = { slot, motion } (written on a drawn stage; a live stage got them in `hello`) */
+export function applySnap(frame, kind, s, o = {}) {
+  if (kind === 'drawn') applyDrawn(frame, s, o);
   else frame.contentWindow.postMessage(liveSnap(s), '*');
 }
 
@@ -127,6 +159,10 @@ export function waitReady(frame, kind, opts = {}) {
       if (kind === 'drawn') {
         try {
           const ok = root(frame)?.getAttribute('data-kind') === 'drawn';
+          if (ok) {
+            root(frame).setAttribute('data-slot', opts.slot || 'presence');
+            root(frame).setAttribute('data-motion', opts.motion || 'full');
+          }
           finish(ok ? { ok: true, ms: 0 } : { ok: false, ms: 0, why: 'no data-kind="drawn" on <html>' });
         } catch (e) {
           finish({ ok: false, ms: 0, why: 'frame unreachable: ' + e });
@@ -134,11 +170,11 @@ export function waitReady(frame, kind, opts = {}) {
         return;
       }
       timer = setTimeout(() => finish({ ok: false, ms: budget, why: `no ready within ${budget} ms of load` }), budget);
-      frame.contentWindow.postMessage({ ygg: YGG, kind: 'hello' }, '*');
+      frame.contentWindow.postMessage(liveHello(opts), '*');
     };
     // a live stage may have said ready before we listened: hello again until it answers
     const hello = setInterval(() => {
-      if (kind === 'live' && frame.contentWindow) frame.contentWindow.postMessage({ ygg: YGG, kind: 'hello' }, '*');
+      if (kind === 'live' && frame.contentWindow) frame.contentWindow.postMessage(liveHello(opts), '*');
     }, 400);
     window.addEventListener('message', onMsg);
     frame.addEventListener('load', onLoad);
@@ -187,14 +223,16 @@ export function feed(frame, kind, story, opts = {}) {
     const T = story.duration_ms;
     const stepMs = story.step_ms;
     let next = 0;
-    let lastV = -1;
-    let lastM = -1;
+    let lastSlot = -1; // the last 40 ms slot whose levels were delivered
     let sentZero = true;
     let applied = 0;
+    let lastMood = '';
+    const o = { slot: opts.slot || 'presence', motion: opts.motion || 'full' };
     const t0 = performance.now();
-    const sample = (tr, t) => {
+    // levels at each slot: a track gives its sample inside [from, from + n·step), 0 outside
+    const at = (tr, slot) => {
       if (!tr) return 0;
-      const i = Math.floor((t - tr.from) / stepMs);
+      const i = slot - Math.round(tr.from / stepMs);
       return i >= 0 && i < tr.values.length ? tr.values[i] : 0;
     };
     const tick = () => {
@@ -205,23 +243,36 @@ export function feed(frame, kind, story, opts = {}) {
         const snap = JSON.parse(JSON.stringify(st.snap));
         snap.look = look;
         snap.state.since = Math.round(st.at);
-        guard(() => applySnap(frame, kind, snap));
+        guard(() => applySnap(frame, kind, snap, o));
+        if (kind === 'live') {
+          // a `mood` message on every change of feeling (§4.2)
+          const key = `${snap.mood.emo}|${snap.mood.stance}`;
+          if (key !== lastMood) {
+            lastMood = key;
+            guard(() => frame.contentWindow.postMessage(liveMood(snap, st.weights), '*'));
+          }
+        }
         applied++;
         if (opts.onStep) opts.onStep(st.name, st.at);
       }
-      const v = rnd2(sample(story.tracks.mouth, t));
-      const m = rnd2(sample(story.tracks.mic, t));
-      if (v !== lastV || m !== lastM) {
-        if (kind === 'drawn') guard(() => setLevels(frame, kind, v, m));
-        else if (v || m) {
-          guard(() => setLevels(frame, kind, v, m));
-          sentZero = false;
-        } else if (!sentZero) {
-          guard(() => setLevels(frame, kind, 0, 0)); // one zero after
-          sentZero = true;
-        }
-        lastV = v;
-        lastM = m;
+      // every 40 ms slot that has come due is delivered, in order — a slow or sped-up run skips no sample
+      // (live: one `levels` message each, at least every 40 ms while non-zero, one zero after; drawn: the latest value)
+      const slotNow = Math.floor(t / stepMs);
+      const due = [];
+      for (let k = lastSlot + 1; k <= slotNow && due.length < 200; k++) due.push([rnd2(at(story.tracks.mouth, k)), rnd2(at(story.tracks.mic, k))]);
+      if (due.length) {
+        lastSlot = Math.min(slotNow, lastSlot + due.length);
+        if (kind === 'drawn') guard(() => setLevels(frame, kind, ...due[due.length - 1]));
+        else
+          for (const [v, m] of due) {
+            if (v || m) {
+              guard(() => setLevels(frame, kind, v, m));
+              sentZero = false;
+            } else if (!sentZero) {
+              guard(() => setLevels(frame, kind, 0, 0)); // one zero after
+              sentZero = true;
+            }
+          }
       }
       if (t >= T && next >= story.steps.length) return finishDone({ ok: errors.length === 0, errors, steps: applied });
       (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(tick);

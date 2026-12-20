@@ -1,10 +1,22 @@
 {
  "base": "live-ok",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "st.motion = d.motion; parent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*'); }",
+    "st.motion = d.motion; /* never answers */ }"
+   ],
+   [
+    "\nparent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*');\n</script>",
+    "\n</script>"
+   ]
+  ]
+ },
  "expect": [
   "run.ready"
  ],
- "why": "a live stage that never says ready",
  "also": [
   "run.story"
- ]
+ ],
+ "why": "a live stage that never says ready"
 }

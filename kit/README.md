@@ -36,13 +36,16 @@ pass. Writes `<pack dir>/conformance.json` (§8.4: `interface`, `kit`, `sha256` 
 
 Check names (the part before `[`): `manifest.json|schema|interface|looks`, `files.exist`, `budget.stage`,
 `drawn.no-script|no-handlers|no-javascript-url|no-external|no-http|data-kind`, `live.single-file|no-http|no-webrtc`,
-`preview.size|format`, `themes`, `words`, `channels.text`, `run.ready|poses|mouth|story|network|console|looks|home`.
+`preview.size|format`, `badge`, `themes`, `words`, `channels.text`,
+`run.stage` (a skin with no stage), `run.ready|poses|needs|mouth|motion|perf|main.framing|story|network|console|looks|home`.
+A check may be `skip` (passes, `skipped:true`): `run.mouth` on a stage that moves by itself, `run.motion` on a live stage.
 
 How the run checks work: a local server on the first free port of 4350–4359 serves a host page and the stage under
 `/api/skin/<pack hash>/<path>` with exactly the §1 headers (drawn CSP; live: the sealed CSP with the sha256 of every inline
 `<script>` body, computed like the app's `lib/live-artifact.ts` `sealedCsp`, plus its Permissions-Policy). The host page builds
 `<iframe sandbox="allow-same-origin">` (drawn) or `sandbox="allow-scripts"` (live) at 360×172 and 412×260 and feeds it with
-`feeder/feed.js`. Poses are compared on screenshots of the frame (CSS animations/transitions finished or cancelled) with two
+`feeder/feed.js` (per slot: presence 360×172 + 412×260, main 360×640 + 412×915, home 360×172; the frame is told its
+`slot`, size and `motion` like the host does). Poses are compared on screenshots of the frame (CSS animations/transitions finished or cancelled) with two
 measures: `px` = share of pixels whose colour changes by more than 10, `grid` = share of the 24×14 grid cells whose mean
 colour changes by more than 6. A pose "differs from idle" when it changes more than 0.2 % of the pixels or more than 3 % of the
 cells, **and** more than twice what the stage changes by itself between idle shots (it takes three; an animated stage — hair,
@@ -62,22 +65,25 @@ here passes a host that counts in KiB too). The pack hash covers `skin.json` + t
 
 ## `kit/selftest`
 Runs `check` on: the template (must pass), `fixtures/live-ok` (a minimal live stage; must pass) and every pack in
-`fixtures/neg/<name>/` (each is an overlay on `template` or `live-ok` plus a `fixture.json` naming the check that must fail
-— and the only other ones allowed to). Also the hash vectors in node and python, and the story's shape. Exit 0 only if all hold.
+`fixtures/neg/<name>/` (each is a `fixture.json` — base pack, `patch` [[old,new]] on the base's files, extra files, deletions,
+padding — naming the check that must fail and the only other ones allowed to). Positives: `template`, `live-ok` (presence),
+`live-main` (full-screen main slot), `stageless`. Also the hash vectors in node and python, and the story's shape. Exit 0 only if all hold.
 
 ## Feeder (`feeder/`)
-`story.json` is the §8.3 story (15 snapshots, a 2 s mic track and a 3 s mouth track sampled every 40 ms); regenerate with
+`story.json` is the §8.3 story (19 snapshots following the state rule §3.2 — the needs overlay over idle/working/done, error held
+until the next run, ≥ 3 feelings then a sarcastic stance — a 2 s mic track and a 3 s mouth track sampled every 40 ms); regenerate with
 `feeder/make-story.mjs`. `feeder/feed.js` is a plain ES module with no imports — usable in the kit's Chromium and in any page:
 
 ```js
 import { feed, applySnap, setLevels, snapshotFor, waitReady } from './feed.js';
 const story = await (await fetch('story.json')).json();
-const run = feed(frame, 'drawn' /* or 'live' */, story, { speed: 1, look: 'mochi' });
+const run = feed(frame, 'drawn' /* or 'live' */, story, { speed: 1, look: 'mochi', slot: 'presence', w: 360, h: 172, motion: 'full' });
 await run.ready;         // { ok, ms, why? }
 const end = await run.done;   // { ok, errors, steps } — resolves when the story ends (or run.stop())
 ```
 drawn: needs a same-origin frame (`sandbox="allow-same-origin"`); writes the §4.1 attributes and `--v --m --subs --needs`
-on its `<html>`. live: `postMessage` (`hello`, `snap`, `levels`), waits for `ready` (§4.2). For a frame that loaded before
+on its `<html>` (+ `data-slot`, `data-motion`, `data-needs`, `data-kbd`). live: `postMessage` (`hello`, `snap`, `mood`, `levels`), waits for
+`ready` (§4.2); the harness page collects the stage's `perf`. For a frame that loaded before
 `feed()` was called pass `{ loaded: true }`. `emo`/`stance` are written only while speaking (absent otherwise).
 
 ## `pack-hash.mjs`, `pack_hash.py`, vectors
