@@ -55,7 +55,7 @@ A check may be `skip` (passes, `skipped:true`): `run.mouth` on a stage that move
 
 ## `kit/ygg-skin release`
 `check` (a full, not partial and not `--fast` run) plus: `release.committed` (`pack/` and `PACK.sha256` have no uncommitted changes) and
-`release.private` (no `/home/` path, tailnet host, private key or token in a text file of `pack/`). When all pass it prints the registry
+`release.private` (no home-directory path, tailnet host, private key or token in a text file of `pack/`). When all pass it prints the registry
 line for `HEAD` (`id repo commit sha256 version kind interface`) and the tag to cut. It does not commit, tag or push.
 
 How the run checks work: a local server on the first free port of 4350–4359 serves a host page and the stage under

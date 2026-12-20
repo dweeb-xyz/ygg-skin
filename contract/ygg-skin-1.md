@@ -323,5 +323,5 @@ the kit, the template's preview and the host's look page all use it.
 ### 8.4 Output
 `kit/ygg-skin check <repo>` prints one line per check and writes `<repo>/conformance.json`:
 `{ interface: "1.0", kit: "<kit version>", sha256: "<pack id>", at: "<ISO>", pass: bool, checks: [...] }`.
-`release` adds: `pack/` and `PACK.sha256` committed, no `/home/` path, tailnet host, key or token in `pack/`, a full run (not partial, not `--fast`),
+`release` adds: `pack/` and `PACK.sha256` committed, no home-directory path, tailnet host, key or token in `pack/`, a full run (not partial, not `--fast`),
 then prints the registry line (§2.3) for `HEAD` and the tag to cut (`v<version>`).

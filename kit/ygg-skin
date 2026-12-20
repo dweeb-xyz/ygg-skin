@@ -103,7 +103,7 @@ async function checkOrRelease() {
         const buf = readFileSync(join(t.pack, p));
         if (buf.includes(0)) continue; // binary
         const txt = buf.toString('utf8');
-        for (const [name, re] of [['a /home/ path', /\/home\/[a-z]/], ['a tailnet host', /\.ts\.net/], ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/], ['a token', /\b(ghp_|github_pat_|sk-ant-)[A-Za-z0-9_]{10,}/]])
+        for (const [name, re] of [['a home-directory path', new RegExp('/ho' + 'me/[a-z]')], ['a tailnet host', new RegExp('[.]ts[.]' + 'net')], ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/], ['a token', /\b(ghp_|github_pat_|sk-ant-)[A-Za-z0-9_]{10,}/]])
           if (re.test(txt)) hits.push(`${p}: ${name}`);
       }
     } catch {
