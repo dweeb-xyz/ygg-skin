@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>kit fixture: a minimal live main-slot stage that is also a 64 px portrait fed counts</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// A minimal live stage for the kit's selftest: listens for skin/1 messages, draws a face on a 2D canvas every frame,
+// says ready on hello and sends perf once a second.
+var COLORS = { idle:'#6aa3ff', working:'#ffb84d', delegating:'#ff9a5c', done:'#5fd38d', in:'#5fd3d3', out:'#5f8bd3',
+               error:'#ff6b6b', needs:'#b58bff', speaking:'#7ee0a0', listening:'#ffd66b' };
+var MARKS = ['idle','working','delegating','done','in','out','error','needs','speaking','listening'];
+var st = { slot:'main', counts:{working:0,delegating:0,done:0,needs:0,error:0}, pose:'idle', state:'idle', mouth:0, mic:0, subs:0, needs:false, motion:'full' };
+var frames = 0;
+var c = document.getElementById('c'), g = c.getContext('2d');
+function frame() {
+  var w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  g.fillStyle = '#0b0d14'; g.fillRect(0, 0, w, h);
+  if (st.slot === 'portrait') {            // the list header's face: a disc whose colour and marks follow the counts
+    var k = st.counts, pr = Math.min(w, h) * 0.4;
+    g.fillStyle = k.needs ? '#b58bff' : k.working ? '#ffb84d' : k.done ? '#5fd38d' : k.error ? '#ff6b6b' : '#6aa3ff';
+    g.beginPath(); g.arc(w / 2, h / 2, pr, 0, 7); g.fill();
+    if (k.needs) { g.fillStyle = '#fff'; g.fillRect(w / 2 - 2, h / 2 - pr * 0.6, 4, pr * 0.8); }
+    frames++; requestAnimationFrame(frame); return;
+  }
+  var r = Math.min(w, h) * 0.22, cx = w / 2, cy = h * 0.28;
+  g.fillStyle = COLORS[st.pose] || COLORS.idle;
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.fillStyle = '#14213d';
+  var n = MARKS.indexOf(st.pose) + 1;            // the pose shows as that many dots
+  for (var i = 0; i < n; i++) { g.beginPath(); g.arc(cx - r * 0.7 + i * r * 0.16, cy - r * 0.5, r * 0.06, 0, 7); g.fill(); }
+  var mh = r * (0.04 + (st.pose === 'speaking' ? st.mouth : 0) * 0.5);
+  g.fillRect(cx - r * 0.3, cy + r * 0.3, r * 0.6, mh);
+  if (st.needs) { g.fillStyle = '#b58bff'; g.beginPath(); g.arc(cx + r * 1.1, cy - r * 0.9, r * 0.22, 0, 7); g.fill(); }
+  if (st.state === 'error' && st.pose !== 'error') { g.fillStyle = '#ff6b6b'; g.beginPath(); g.arc(cx - r * 1.1, cy - r * 0.9, r * 0.22, 0, 7); g.fill(); }   // the held error stays as a badge under the voice
+  frames++;
+  requestAnimationFrame(frame);
+}
+window.addEventListener('message', function (e) {
+  var d = e.data;
+  if (!d || d.ygg !== 'skin/1') return;
+  if (d.kind === 'hello') { st.motion = d.motion; st.slot = d.slot; parent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*'); }
+  else if (d.kind === 'snap') { st.pose = d.pose; st.state = d.state; st.subs = d.counts && d.counts.subs || 0; st.needs = !!d.needs; }
+  else if (d.kind === 'counts') { st.counts = d.counts; }
+  else if (d.kind === 'levels') { st.mouth = d.mouth || 0; st.mic = d.mic || 0; }
+});
+frame();
+setInterval(function () { parent.postMessage({ ygg: 'skin/1', kind: 'perf', fps: frames }, '*'); frames = 0; }, 1000);
+parent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*');
+</script>
+</body>
+</html>

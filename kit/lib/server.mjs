@@ -57,6 +57,8 @@ window.kit = {
     if (this.kind !== 'drawn') return null;
     return frame.contentDocument.getAnimations().filter((a) => a.constructor.name === 'CSSTransition').map((a) => ({ type: 'transition', prop: a.transitionProperty, duration: Math.round(a.effect.getTiming().duration) }));
   },
+  // portrait slot (live): the counts message — numbers per state, never titles
+  counts(c) { frame.contentWindow.postMessage(F.liveCounts(c), '*'); },
   perfs() { return perfs.slice(); },
   // the lower half of a screenshot: mean luminance (0..1) and the spread of its 8x5 cell luminances
   async lower(a) {

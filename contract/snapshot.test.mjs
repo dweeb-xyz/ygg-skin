@@ -183,3 +183,10 @@ test('story.json obeys the rule: every step is a snapshot the rule can make', ()
   const names = story.steps.map((x) => `${x.snap.state.main}/${x.snap.state.pose}`);
   assert.ok(names.includes('error/error') && names.includes('error/listening'));
 });
+
+test('the portrait gets counts only: five numbers, no titles, nothing else', () => {
+  const m = S.liveCounts({ working: 2, delegating: 1, done: 0, needs: 3, error: 1, title: 'secret', extra: 9 });
+  assert.deepEqual(m, { ygg: 'skin/1', kind: 'counts', counts: { working: 2, delegating: 1, done: 0, needs: 3, error: 1 } });
+  assert.ok(!JSON.stringify(m).includes('secret'));
+  assert.equal(S.liveHello('portrait', 64, 64, 'full').slot, 'portrait');
+});

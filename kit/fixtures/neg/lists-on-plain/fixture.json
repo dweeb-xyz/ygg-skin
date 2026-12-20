@@ -1,0 +1,6 @@
+{
+ "base": "stageless",
+ "patch": { "skin.json": [ ["\"slots\": []", "\"slots\": [\"lists\"]"] ] },
+ "expect": ["manifest.schema"],
+ "why": "a plain skin has no slots (the app's own lists are the yggdrasil look)"
+}

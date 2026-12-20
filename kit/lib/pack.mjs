@@ -19,9 +19,11 @@ export function safePath(p) {
 /** the stage file a slot has, by convention: stage/<slot>.html (drawn) or stage/<slot>.live.html (live) */
 export const stagePath = (kind, slot) => `stage/${slot}${kind === 'live' ? '.live' : ''}.html`;
 
-/** [[slot, path]] for every stage the manifest names (its `slots` array) */
+/** slots that have no stage file of their own: `portrait` reuses main's stage, `lists` is drawn by the app from the theme */
+export const STAGELESS_SLOTS = ['portrait', 'lists'];
+/** [[slot, path]] for every stage file the manifest names (its `slots` array, minus the stage-less ones) */
 export const slotEntries = (manifest) =>
-  (Array.isArray(manifest.slots) ? manifest.slots : []).filter((s) => typeof s === 'string').map((s) => [s, stagePath(manifest.kind, s)]);
+  (Array.isArray(manifest.slots) ? manifest.slots : []).filter((s) => typeof s === 'string' && !STAGELESS_SLOTS.includes(s)).map((s) => [s, stagePath(manifest.kind, s)]);
 
 /** the manifest's theme files: [[id, path]] */
 export const themeEntries = (manifest) => (Array.isArray(manifest.themes) ? manifest.themes : []).filter((t) => typeof t === 'string').map((t) => [t, `themes/${t}.json`]);

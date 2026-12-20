@@ -83,6 +83,9 @@ export function liveMood(s, weights) {
   return { ygg: YGG, kind: 'mood', emo, stance: s.mood.stance ?? null, weights: weights || (emo ? { [emo]: 1 } : {}) };
 }
 
+/** the one message a portrait gets besides `hello` (§4.2): how many sessions are in each state — numbers, never titles */
+export const liveCounts = (c) => ({ ygg: YGG, kind: 'counts', counts: { working: c.working | 0, delegating: c.delegating | 0, done: c.done | 0, needs: c.needs | 0, error: c.error | 0 } });
+
 /** the `hello` message (§4.2) */
 export const liveHello = (o = {}) => ({ ygg: YGG, kind: 'hello', slot: o.slot || 'presence', w: o.w || 360, h: o.h || 172, motion: o.motion || 'full' });
 
@@ -140,6 +143,7 @@ export function waitReady(frame, kind, opts = {}) {
   return new Promise((resolve) => {
     let t0 = null;
     let timer = null;
+    let helloSent = false;
     let done = false;
     const finish = (r) => {
       if (done) return;
@@ -153,8 +157,14 @@ export function waitReady(frame, kind, opts = {}) {
     const onMsg = (e) => {
       const d = e.data;
       // a `ready` also proves the frame has loaded (feed() may be called on a frame that loaded long ago)
-      if (kind === 'live' && e.source === frame.contentWindow && d && d.ygg === YGG && d.kind === 'ready')
+      if (kind === 'live' && e.source === frame.contentWindow && d && d.ygg === YGG && d.kind === 'ready') {
+        // a stage that says ready on its own, before load: it still gets its hello (slot, size, motion) like from the host
+        if (!helloSent) {
+          helloSent = true;
+          frame.contentWindow.postMessage(liveHello(opts), '*');
+        }
         finish({ ok: true, ms: t0 == null ? 0 : Math.round(performance.now() - t0) });
+      }
     };
     const onLoad = () => {
       t0 = performance.now();
@@ -172,6 +182,7 @@ export function waitReady(frame, kind, opts = {}) {
         return;
       }
       timer = setTimeout(() => finish({ ok: false, ms: budget, why: `no ready within ${budget} ms of load` }), budget);
+      helloSent = true;
       frame.contentWindow.postMessage(liveHello(opts), '*');
     };
     // a live stage may have said ready before we listened: hello again until it answers

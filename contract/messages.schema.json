@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dweeb-xyz/ygg-skin/schema/snapshot.schema.json",
   "title": "ygg-skin/1 snapshot",
-  "description": "The facts the host hands a skin (spec/ygg-skin-1.md \u00a73.1). `text` only ever reaches drawn stages. Live stages get the messages of \u00a74.2 (the $defs liveHello, liveSnap, liveMood, liveLevels); a live stage sends stageReady and stagePerf.",
+  "description": "The facts the host hands a skin (spec/ygg-skin-1.md §3.1). `text` only ever reaches drawn stages. Live stages get the messages of §4.2 (the $defs liveHello, liveSnap, liveMood, liveLevels); a live stage sends stageReady and stagePerf.",
   "type": "object",
   "required": [
     "v",
@@ -200,7 +200,7 @@
     },
     "needs": {
       "type": "boolean",
-      "description": "the needs-you overlay is on (spec \u00a73.2): true over idle/done/working only"
+      "description": "the needs-you overlay is on (spec §3.2): true over idle/done/working only"
     },
     "kbd": {
       "type": "boolean",
@@ -381,7 +381,9 @@
           "enum": [
             "presence",
             "dock",
-            "main"
+            "home",
+            "main",
+            "portrait"
           ]
         },
         "w": {
@@ -492,6 +494,62 @@
         "fps": {
           "type": "number",
           "minimum": 0
+        }
+      }
+    },
+    "liveCounts": {
+      "type": "object",
+      "required": [
+        "ygg",
+        "kind",
+        "counts"
+      ],
+      "additionalProperties": false,
+      "description": "portrait slot only: how many sessions are in each state, never titles",
+      "properties": {
+        "ygg": {
+          "const": "skin/1"
+        },
+        "kind": {
+          "const": "counts"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "working",
+            "delegating",
+            "done",
+            "needs",
+            "error"
+          ],
+          "properties": {
+            "working": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "delegating": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "done": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "needs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            }
+          }
         }
       }
     }

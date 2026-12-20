@@ -50,7 +50,7 @@ pass. Given a skin *repo* (it has `pack/skin.json`) it also checks `PACK.sha256`
 Check names (the part before `[`): `manifest.json|schema|interface|consistent`, `pack.files|sha256`, `budget.pack|stage`, `files.exist`,
 `drawn.no-script|no-handlers|no-javascript-url|no-external|no-http|data-kind`, `live.single-file|no-http|no-webrtc`,
 `preview.size|format`, `themes`, `themes.unlisted`, `words`, `channels.text`,
-`run.stage` (a skin with no stage), `run.ready|poses|needs|error-badge|mouth|motion|perf|main.framing|story|network|console|looks|home`.
+`run.stage` (a skin with no stage), `run.ready|poses|needs|error-badge|mouth|motion|perf|main.framing|story|network|console|looks|home|portrait`.
 A check may be `skip` (passes, `skipped:true`): `run.mouth` on a stage that moves by itself, `run.motion` on a live stage.
 
 ## `kit/ygg-skin release`
@@ -62,7 +62,7 @@ How the run checks work: a local server on the first free port of 4350–4359 se
 `/api/skin/<pack id>/<path>` with exactly the §1 headers (drawn CSP; live: the sealed CSP with the sha256 of every inline
 `<script>` body, computed like the app's `lib/live-artifact.ts` `sealedCsp`, plus its Permissions-Policy). The host page builds
 `<iframe sandbox="allow-same-origin">` (drawn) or `sandbox="allow-scripts"` (live) and feeds it with
-`feeder/feed.js` (per slot: presence 360×172 + 412×260, main 360×640 + 412×915, home 56×56; the frame is told its
+`feeder/feed.js` (per slot: presence 360×172 + 412×260, main 360×640 + 412×915, home 56×56, portrait 64×64 (main's stage again, fed `counts`); the frame is told its
 `slot`, size and `motion` like the host does). Poses are compared on screenshots of the frame (CSS animations/transitions finished or cancelled) with two
 measures: `px` = share of pixels whose colour changes by more than 10, `grid` = share of the 24×14 grid cells whose mean
 colour changes by more than 6. A pose "differs from idle" when it changes more than 0.2 % of the pixels or more than 3 % of the

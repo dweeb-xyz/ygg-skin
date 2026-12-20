@@ -56,7 +56,7 @@ a file cannot be left out of the hash by forgetting to name it; and a source fil
   "version": "1.0.0",                 // semver of the skin
   "interface": ">=1.0 <2",            // the ygg-skin versions it speaks
   "kind": "drawn",                    // "plain" | "drawn" | "live"
-  "slots": ["presence", "home"],      // places it draws, from presence | home | main; [] for a plain skin
+  "slots": ["presence", "home"],      // places it draws, from presence | home | main | portrait | lists; [] for a plain skin
   "looks": ["mochi"],                 // optional: the faces of the stage (ids); the first is the default
   "themes": ["well-day", "well-night"],   // theme ids; each is the file themes/<id>.json; may be []
   "default": "well-day",              // the theme worn when none is chosen (required when there are themes)
@@ -74,7 +74,9 @@ a file cannot be left out of the hash by forgetting to name it; and a source fil
   **live** has a `stage/<slot>.live.html` for each slot.
 - `looks`: one stage file serves every look (it reads `data-look` / `snap.look`). The look worn is chosen per root. A **theme** is a different
   thing: a palette for the app (§6), chosen per root too, and not tied to a look.
-- `slots`: `presence` (MAIN's figure, §5), `home` (the small round figure of the roots bar and rows), `main` (all of MAIN's page).
+- `slots`: `presence` (MAIN's figure, §5), `home` (the small round figure of the roots bar and rows), `main` (all of MAIN's page), and two that
+  have no stage file of their own: `portrait` (live only; `main`'s stage again at ~64 px in the list headers, fed counts only) and `lists` (the app draws
+  the root list and the session list from the skin's theme). `portrait` needs `main`.
 - `poses`: the poses the stage draws distinctly; the kit checks each one differs from `idle`. `needs` in the list means "the needs overlay is drawn".
   A pose not listed is drawn as its fallback (§3.2). Absent = the stage claims none.
 - `voice`: per look: the speech door voice id and speed the app asks for while this look is worn.
@@ -172,12 +174,13 @@ The host writes nothing else into a drawn document except §4.4 text. Selectors 
 Host → stage (`frame.contentWindow.postMessage(msg, '*')`):
 ```js
 { ygg: 'skin/1', kind: 'hello', slot, w, h, motion }   // after load (and again if `motion` changes); the stage answers 'ready'
-                                                       //   slot: 'presence'|'dock'|'home'|'main'; w,h: the frame's CSS px; motion: 'reduce'|'full'
+                                                       //   slot: 'presence'|'dock'|'home'|'main'|'portrait'; w,h: the frame's CSS px; motion: 'reduce'|'full'
 { ygg: 'skin/1', kind: 'snap', look, state, since, pose, needs, kbd,   // on every change
   voice: { speaking, listening, link }, mood: { emo, stance }, counts: { subs, needs } }
 { ygg: 'skin/1', kind: 'mood', emo, stance, weights }  // on every change of feeling; weights: { <emo>: 0..1 } over the 7 feelings
                                                        //   stance: 'sarcastic' | 'deadpan' | null (the app's "sincere" is null)
 { ygg: 'skin/1', kind: 'levels', mouth, mic }          // at least every 40 ms while either is non-zero, one zero after
+{ ygg: 'skin/1', kind: 'counts', counts: { working, delegating, done, needs, error } }   // portrait slot only (§5): numbers, never titles
 ```
 Stage → host (`parent.postMessage(msg, '*')`): `{ ygg: 'skin/1', kind: 'ready' }` once the first frame is drawn,
 and again on each `hello`; and `{ ygg: 'skin/1', kind: 'perf', fps }` once a second while it runs (the frame rate it
@@ -228,11 +231,21 @@ Three places, each a rectangle the app owns; a stage only shows (taps pass throu
   and the deck's own controls (■ stop, ⏸ pause, speed, and the ≡ sessions key in the control row) stay. The UI comes back within 250 ms on any tap
   on the screen, on a key, or at the end of the reply (reduced motion: a cut). **That tap never stops the voice**, and in hands-free it never counts
   as the dock's "tap = send": the first tap only brings the UI back, nothing is sent (the deck's own controls act as usual).
-- **Flow** (`skin.json` `flow`, default `list`): the root list is always first, in every skin, and a root's tap opens that root in the skin it wears.
-  `list`: that root's session list (today's page), then a session. `main` (needs the `main` slot): that root's MAIN with the skin full screen, the
-  session list one level inside (≡), then a session; back returns to MAIN, back again to the root list. Both start at the root list and differ only in
-  what a root tap opens. The root list and the session list are always the app's own plain lists in the default look — a skin has no stage, portrait
-  or holo rows there; session rows always show the session's role. Per root the look and the theme are chosen separately.
+- `portrait` (live skins that claim `main`; `slots: ["main", "portrait"]`): the list headers' small face (~64 px circle). **No second pack file**: the host
+  loads the same `stage/main.live.html` (already cached by its pack id) with `hello {slot: "portrait", w, h}`; the stage frames its face for a 64 px circle.
+  It gets **counts only** — `counts {working, delegating, done, needs, error}`, numbers of sessions per state, **never a title or any text** — and
+  reacts to them (a glance up on needs, focused while anything works, a smile on done). It gets no `snap`, `mood` or `levels`. One live frame per page: MAIN
+  has the skin full screen and no portrait. Tapping the portrait opens MAIN. A portrait that is late, broken or slow shows today's header (§4.5).
+- `lists` (`slots: [..., "lists"]`, no stage file): the skin wears the **root list** and the **session list**. The app draws them itself from the skin's
+  **theme** (§6: colours, rule, tick and the optional per-state colours) — no skin bytes in the lists. Root list: a card per root (name, on / off / last
+  seen, "N running", the needs-you count, **which skin that root wears**); a tap opens that root's MAIN in *that root's own* skin. Session list ("Mission
+  board"): sessions that need the owner sit on top as cards with their ask; each row keeps today's order and taps and shows a state glyph in the state
+  colours (working: a scan line and "N s"; delegating: "N subs" and a branch mark; done: a dimmed check until seen; error: a red glitch edge); session rows
+  always show the session's role. A session's page and settings stay today's, in the skin's colours. The back key returns from MAIN to the list once a tap
+  has brought the UI back.
+- **Flow** (`skin.json` `flow`, default `list`): `list`: a root tap opens that root's session list (today's page), then a session. `main` (needs the `main`
+  slot): that root's MAIN with the skin full screen, the session list one level inside (≡), then a session; back returns to MAIN, back again to the root
+  list. A skin with no `lists` slot has the app's own plain lists in the default look. Per root the look and the theme are chosen separately.
 
 ## 6. Themes and words
 - `themes/<id>.json` (`theme.schema.json`) — **data only**: a pack never brings CSS or script for the app's own page. The app checks every value and
@@ -246,6 +259,8 @@ Three places, each a rectangle the app owns; a stage only shows (taps pass throu
   `id` is the file's name and one of `skin.json` `themes`; `scheme` is `light` or `dark`; `tone` is the tone of voice of this world; the ten
   colours are hex or `rgb()/rgba()/hsl()/hsla()`; `rule` is `solid | dotted | dashed | double`; `tick` is `0` or `1` (corner ticks). A world
   of the app *is* a theme: the old per-root `theme` field is kept as the root's "last world" and means `skin {id:"yggdrasil", theme:<world>}`.
+  Optional, for skins that claim `lists`: `"states": { "idle", "working", "delegating", "done", "error", "in", "out", "needs": <colour> }` (the state glyph
+  colours in the app-drawn lists; a missing one falls back to `dim`/`active`/`success`/`danger`/`info`) and `"accent": <colour>` (scan line, glow).
   The shape of every control, the font and the icons stay in the app, for every skin: a skin swaps values, words and a stage. (More of the look becomes
   swappable by becoming a token first — a 1.x addition, never a removal.)
 - `words.json`: `{ "<app string key>": "<the skin's word>" }`. Keys the host does not know are ignored.
@@ -302,7 +317,7 @@ no `http:`/`https:` references (the W3C `xmlns` namespace strings are not refere
 file name, no `themes/*.json` outside `skin.json` `themes`; words 1–40 printable characters; preview ≤ 200 000 bytes, 3:2 `.webp`.
 A skin with no stage (kind `plain`) is checked statically only.
 ### 8.2 Run checks (headless Chromium, the stage framed exactly as §1)
-For every stage slot the manifest names (presence: 360×172 and 412×260; main: 360×640 and 412×915; home: 56×56):
+For every stage slot the manifest names (presence: 360×172 and 412×260; main: 360×640 and 412×915; home: 56×56; portrait: 64×64):
 - ready within budget (§4.5), the frame told its `slot`, size and `motion` (`hello` / `data-slot`, `data-motion`);
 - 0 network requests and 0 console errors while the feeder runs;
 - every pose listed in `poses` renders differently from `idle` (screenshot comparison), for every look;
@@ -316,6 +331,7 @@ For every stage slot the manifest names (presence: 360×172 and 412×260; main: 
 - a live stage sends `perf` about once a second and, on a `main` slot, at least 15 fps (scaled by `--slow-host`);
 - `main` framing: the lower half of the idle frame is calm and dark (mean luminance ≤ 0.45, grid contrast low);
 - `home` (56×56): ready, clean, and working / error (when listed) differ from idle;
+- `portrait` (64×64, live, told slot `portrait`): ready, clean, and the counts for needs, working and done each make it render differently from zero counts;
 - the feeder story (§8.3) runs to the end without the stage throwing.
 ### 8.3 The feeder
 `contract/story.json`: the 31 s story — a timed list of snapshots and level tracks, following §3.2 (`snapshot.test.mjs` runs the rule over every step):

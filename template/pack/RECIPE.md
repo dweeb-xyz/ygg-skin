@@ -68,6 +68,7 @@ A different kind (`"kind": "live"`): one HTML file per slot, `stage/<slot>.live.
 See `kit/fixtures/live-ok/` (a presence stage) and `kit/fixtures/live-main/` (a full-screen main stage, `slots: ["main"]`, `"recede": true`) for the
 smallest working stages. No network, no WebRTC. A **main** stage is a portrait page (360×640…412×915): subject in the upper
 half, the lower half calm and dark (the kit measures it), ≥ 15 fps. A skin that claims `home` gets its 56 px stage; one that does not gets the app's own badge.
+A live skin that also lists `portrait` is loaded a second time (same file) at 64×64 with `hello {slot: "portrait"}`: draw your face for a small circle and react to `counts {working, delegating, done, needs, error}` — numbers only, no `snap`. Listing `lists` makes the app draw the root and session lists from your theme (optional `states` and `accent` tokens).
 
 ## A skin with no stage (kind `plain`)
 `"kind": "plain"`, `"slots": []`: only themes (`themes/<id>.json`, with `default` naming the one worn first) and `words.json`.

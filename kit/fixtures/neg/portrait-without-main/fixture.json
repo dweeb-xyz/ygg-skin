@@ -1,0 +1,6 @@
+{
+ "base": "live-ok",
+ "patch": { "skin.json": [ ["\"slots\": [\n    \"presence\"\n  ]", "\"slots\": [\n    \"presence\",\n    \"portrait\"\n  ]"] ] },
+ "expect": ["manifest.consistent"],
+ "why": "the portrait slot reuses the main stage: a skin without the main slot cannot have one"
+}
