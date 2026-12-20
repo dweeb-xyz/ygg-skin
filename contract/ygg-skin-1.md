@@ -66,7 +66,8 @@ a file cannot be left out of the hash by forgetting to name it; and a source fil
   "preview": "preview.webp",          // optional name; the file preview.webp must exist
   "channels": ["state", "voice", "levels", "mood", "counts"],   // optional: what it reads; "text" for drawn skins only
   "poses": ["working", "delegating", "done", "error", "in", "out", "speaking", "listening"],   // optional: drawn distinctly
-  "recede": true                      // optional, main slot only (§5)
+  "recede": true,                     // optional, main slot only (§5)
+  "flow": "list"                      // optional: "list" (default) | "main" — what a root tap opens (§5)
 }
 ```
 - `kind` decides what must be in the pack: **plain** has `slots: []` and no stage; **drawn** has a `stage/<slot>.html` for each slot;
@@ -227,7 +228,11 @@ Three places, each a rectangle the app owns; a stage only shows (taps pass throu
   and the deck's own controls (■ stop, ⏸ pause, speed, and the ≡ sessions key in the control row) stay. The UI comes back within 250 ms on any tap
   on the screen, on a key, or at the end of the reply (reduced motion: a cut). **That tap never stops the voice**, and in hands-free it never counts
   as the dock's "tap = send": the first tap only brings the UI back, nothing is sent (the deck's own controls act as usual).
-- Per root the look and the theme are chosen separately; **the root list is always first**, and a root's tap opens that root in the skin it wears.
+- **Flow** (`skin.json` `flow`, default `list`): the root list is always first, in every skin, and a root's tap opens that root in the skin it wears.
+  `list`: that root's session list (today's page), then a session. `main` (needs the `main` slot): that root's MAIN with the skin full screen, the
+  session list one level inside (≡), then a session; back returns to MAIN, back again to the root list. Both start at the root list and differ only in
+  what a root tap opens. The root list and the session list are always the app's own plain lists in the default look — a skin has no stage, portrait
+  or holo rows there; session rows always show the session's role. Per root the look and the theme are chosen separately.
 
 ## 6. Themes and words
 - `themes/<id>.json` (`theme.schema.json`) — **data only**: a pack never brings CSS or script for the app's own page. The app checks every value and

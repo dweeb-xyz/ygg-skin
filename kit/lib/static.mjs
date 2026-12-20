@@ -163,6 +163,7 @@ export function staticChecks(dir, opts = {}) {
   for (const k of Object.keys(m.voice || {})) if (!looks.includes(k)) problems.push(`voice.${k} is not a look`);
   if (m.themes.length && !m.themes.includes(m.default)) problems.push(`default "${m.default}" is not one of themes`);
   if (m.recede && !m.slots.includes('main')) problems.push('"recede" is for the main slot');
+  if (m.flow === 'main' && !m.slots.includes('main')) problems.push('flow "main" needs the main slot');
   R('manifest.consistent', problems.length === 0, problems.join('; '));
 
   // the pack: every regular file of it ships and is hashed
