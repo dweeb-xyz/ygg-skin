@@ -1,16 +1,5 @@
 [
   {
-    "id": "mochi",
-    "repo": "dweeb-xyz/skin-blob",
-    "commit": "bd0a3aa51ab041eab95fe822ee75df56bdb8e33c",
-    "sha256": "018d315ddf7d07db9521cb0dc85a52e6b1b277f23077aed529be644225f1e03f",
-    "kind": "drawn",
-    "interface": ">=1.0 <2",
-    "looks": [
-      "mochi"
-    ]
-  },
-  {
     "id": "yggdrasil",
     "repo": "dweeb-xyz/skin-yggdrasil",
     "commit": "0b84d0c3dd09b542ef64eb5a6d1f8aadbdb3eacc",
@@ -18,5 +7,14 @@
     "kind": "drawn",
     "interface": ">=1.0 <2",
     "looks": []
+  },
+  {
+    "id": "blob",
+    "repo": "dweeb-xyz/skin-blob",
+    "commit": "e667709e64ead8ba359894681a39f9b0b2b814ce",
+    "sha256": "8701993d094d5b52d78ef33eb225ee823f98d5f5fb812320aadfbe075f29793f",
+    "version": "1.1.0",
+    "kind": "drawn",
+    "interface": ">=1.0 <2"
   }
 ]
