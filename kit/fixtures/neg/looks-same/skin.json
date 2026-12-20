@@ -4,22 +4,19 @@
   "version": "1.0.0",
   "interface": ">=1.0 <2",
   "kind": "drawn",
-  "slots": {
-    "presence": "stage/presence.html"
-  },
-  "looks": [
-    {
-      "id": "plain",
-      "name": "Plain"
-    },
-    {
-      "id": "twin",
-      "name": "Twin"
-    }
+  "slots": [
+    "presence"
   ],
-  "themes": {
-    "plain": "themes/plain.json",
-    "twin": "themes/plain.json"
+  "looks": [
+    "plain",
+    "twin"
+  ],
+  "themes": [
+    "plain"
+  ],
+  "default": "plain",
+  "budget": {
+    "bytes": 300000
   },
   "words": "words.json",
   "preview": "preview.webp",

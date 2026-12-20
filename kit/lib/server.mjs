@@ -1,5 +1,5 @@
 // The kit's tiny local server: the host page (loads feed.js, builds the frame) and the stage files served with
-// exactly the headers of spec §1. Ports 4350–4359 only.
+// exactly the headers of contract §1. Ports 4350–4359 only.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -8,6 +8,7 @@ import { DRAWN_CSP, SEALED_PERMISSIONS, liveCsp } from './csp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const FEEDER = resolve(here, '../feeder');
+const STORY = resolve(here, '../../contract/story.json');
 
 const HOST_PAGE = `<!doctype html><meta charset=utf-8><title>ygg-skin kit host</title>
 <body style="margin:0;background:#7a7a7a"><div id=wrap style="padding:8px"></div>
@@ -39,9 +40,9 @@ window.kit = {
     this.readyP = Promise.race([ready, bytes]).then((r) => ({ ...r, total: Math.round(performance.now() - t0) }));
     return this.readyP;
   },
-  // pose may be 'needs' (the overlay, over o.over); o = { look, mouth, mic, emo, over, kbd }
+  // pose may be 'needs' (the overlay, over o.over); o = { look, mouth, mic, emo, over, kbd, work }
   show(pose, o = {}) {
-    const s = F.snapshotFor(pose, { look: o.look, emo: o.emo, over: o.over, kbd: o.kbd });
+    const s = F.snapshotFor(pose, { look: o.look, emo: o.emo, over: o.over, kbd: o.kbd, work: o.work });
     F.applySnap(frame, this.kind, s, this.o);
     F.setLevels(frame, this.kind, o.mouth || 0, o.mic || 0);
   },
@@ -109,7 +110,7 @@ export function makeHandler({ packDir, sha256, kind, files }) {
     };
     if (url.pathname === '/host.html') return send(200, HOST_PAGE, { 'Content-Type': TYPES['.html'] });
     if (url.pathname === '/kit/feed.js') return send(200, readFileSync(join(FEEDER, 'feed.js')), { 'Content-Type': TYPES['.js'] });
-    if (url.pathname === '/kit/story.json') return send(200, readFileSync(join(FEEDER, 'story.json')), { 'Content-Type': TYPES['.json'] });
+    if (url.pathname === '/kit/story.json') return send(200, readFileSync(STORY), { 'Content-Type': TYPES['.json'] });
     const pre = `/api/skin/${sha256}/`;
     if (url.pathname.startsWith(pre)) {
       const p = decodeURIComponent(url.pathname.slice(pre.length));

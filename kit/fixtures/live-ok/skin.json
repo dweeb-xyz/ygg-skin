@@ -4,9 +4,33 @@
   "version": "1.0.0",
   "interface": ">=1.0 <2",
   "kind": "live",
-  "slots": { "presence": "stage/presence.html" },
-  "looks": [{ "id": "plain", "name": "Plain" }],
+  "slots": [
+    "presence"
+  ],
+  "looks": [
+    "plain"
+  ],
+  "themes": [],
+  "budget": {
+    "bytes": 16000000
+  },
   "preview": "preview.webp",
-  "channels": ["state", "voice", "levels", "mood", "counts"],
-  "poses": ["working", "delegating", "done", "error", "needs", "in", "out", "listening", "speaking"]
+  "channels": [
+    "state",
+    "voice",
+    "levels",
+    "mood",
+    "counts"
+  ],
+  "poses": [
+    "working",
+    "delegating",
+    "done",
+    "error",
+    "needs",
+    "in",
+    "out",
+    "listening",
+    "speaking"
+  ]
 }

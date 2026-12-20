@@ -1,7 +1,20 @@
 {
-  "name": "Dawn",
-  "vars": {
-    "--oz-bg": "#fdf5ea",
-    "--oz-text": "#2a2245"
+  "id": "dawn",
+  "desc": "dawn · example",
+  "scheme": "light",
+  "tone": "plain, neutral",
+  "tokens": {
+    "bg": "#fdf5ea",
+    "surface": "#fffaf2",
+    "surface-hover": "#f6ead8",
+    "border": "rgba(42,34,69,.14)",
+    "text": "#2a2245",
+    "dim": "#6f6680",
+    "success": "#2f9e6a",
+    "active": "#c98a1a",
+    "danger": "#d4455a",
+    "info": "#4f7be0",
+    "rule": "dotted",
+    "tick": 0
   }
 }

@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// kit/ygg-skin <command> …   the one tool of the kit (contract §8)
+//   pack    <repo>                  write <repo>/PACK.sha256 from <repo>/pack/ and print the pack id
+//   hash    <pack dir> [--text]     print the pack id (or the PACK.sha256 text) of a directory
+//   check   <repo|pack dir> [--look x] [--fast] [--slow-host[=N]] [--static] [--no-write] [--json]
+//                                   static checks (§8.1) + run checks in headless Chromium (§8.2); writes <repo>/conformance.json
+//   release <repo> [--slow-host[=N]]  the whole gate before a registry line: PACK.sha256 current, pack/ committed, no private
+//                                   paths, a full (not partial, not fast) check; prints the registry line and the tag to cut
+//   env YGG_SKIN_PLAYWRIGHT = the playwright package dir (see kit/README.md)
+// <repo> is a skin repo (it has pack/skin.json and PACK.sha256); a bare pack dir (it has skin.json) is checked too,
+// without PACK.sha256 and without writing conformance.json.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { INTERFACE, KIT_VERSION, staticChecks } from './lib/static.mjs';
+import { packDir, slotEntries, walkPack } from './lib/pack.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const [cmd, ...args] = process.argv.slice(2);
+const val = (f) => {
+  const i = args.indexOf(f);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const flag = (f) => args.includes(f);
+const slowArg = args.find((a) => a === '--slow-host' || a.startsWith('--slow-host='));
+const factor = slowArg ? Number(slowArg.split('=')[1] || 3) : 1;
+const pos = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--look');
+const USAGE = `usage: kit/ygg-skin pack <repo> | hash <pack dir> [--text] | check <repo|pack dir> [--look <id>] [--fast] [--slow-host[=N]] [--static] [--no-write] [--json] | release <repo> [--slow-host[=N]]`;
+const die = (msg, code = 2) => {
+  console.error(msg);
+  process.exit(code);
+};
+
+/** a repo (pack/skin.json) or a bare pack dir (skin.json) → { repo, pack, packFile } */
+function target(arg) {
+  if (!arg) die(USAGE);
+  const abs = resolve(arg);
+  if (existsSync(join(abs, 'pack', 'skin.json'))) {
+    const pf = join(abs, 'PACK.sha256');
+    return { repo: abs, pack: join(abs, 'pack'), packFile: existsSync(pf) ? readFileSync(pf, 'utf8') : '' };
+  }
+  if (existsSync(join(abs, 'skin.json'))) return { repo: null, pack: abs, packFile: null };
+  die(`no pack/skin.json (a skin repo) and no skin.json (a pack dir) in ${abs}`);
+}
+
+if (cmd === 'pack') {
+  const t = target(pos[0]);
+  if (!t.repo) die('pack: give the skin repo (the folder that holds pack/), not pack/ itself');
+  try {
+    const { id, text, paths } = packDir(t.pack);
+    writeFileSync(join(t.repo, 'PACK.sha256'), text);
+    console.log(`${id}  (${paths.length} files → ${join(t.repo, 'PACK.sha256')})`);
+  } catch (e) {
+    die('pack: ' + e.message, 1);
+  }
+} else if (cmd === 'hash') {
+  const r = spawnSync(process.execPath, [join(here, 'pack-hash.mjs'), ...args], { stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+} else if (cmd === 'check' || cmd === 'release') {
+  await checkOrRelease();
+} else die(USAGE);
+
+async function checkOrRelease() {
+  const release = cmd === 'release';
+  const t = target(pos[0]);
+  if (release && !t.repo) die('release: give the skin repo (the folder that holds pack/)');
+  if (!(factor > 0)) die(USAGE);
+  const lookArg = release ? undefined : val('--look');
+  const staticOnly = !release && flag('--static');
+  const fast = !release && flag('--fast');
+  const t0 = Date.now();
+  const rows = [];
+  const say = (r) => {
+    rows.push(r);
+    if (!flag('--json')) console.log(`${r.skipped ? 'skip' : r.pass ? 'ok  ' : 'FAIL'} ${r.name}${r.detail ? '  — ' + r.detail : ''}`);
+  };
+  if (t.repo && !t.packFile) say({ name: 'pack.sha256', pass: false, detail: 'no PACK.sha256 beside pack/ — run `kit/ygg-skin pack <repo>`' });
+  for (const r of staticChecks(t.pack, { packFile: t.repo && t.packFile ? t.packFile : undefined })) say(r);
+
+  let manifest = null;
+  let id = null;
+  try {
+    manifest = JSON.parse(readFileSync(join(t.pack, 'skin.json'), 'utf8'));
+    id = packDir(t.pack).id;
+  } catch {
+    /* reported by the static checks */
+  }
+
+  if (release) {
+    // pack/ and PACK.sha256 must be committed: the registry line names a commit
+    const git = (...a) => spawnSync('git', ['-C', t.repo, ...a], { encoding: 'utf8' });
+    const inside = git('rev-parse', '--is-inside-work-tree');
+    if (inside.status !== 0) say({ name: 'release.git', pass: false, detail: 'not a git repository' });
+    else {
+      const dirty = git('status', '--porcelain', '--', 'pack', 'PACK.sha256').stdout.trim();
+      say({ name: 'release.committed', pass: !dirty, detail: dirty ? 'uncommitted changes in pack/ or PACK.sha256:\n' + dirty.split('\n').slice(0, 5).join('\n') : 'pack/ and PACK.sha256 are committed' });
+    }
+    // nothing private in a public repo: home paths, tailnet hosts, keys (text files only)
+    const hits = [];
+    try {
+      for (const p of walkPack(t.pack)) {
+        const buf = readFileSync(join(t.pack, p));
+        if (buf.includes(0)) continue; // binary
+        const txt = buf.toString('utf8');
+        for (const [name, re] of [['a /home/ path', /\/home\/[a-z]/], ['a tailnet host', /\.ts\.net/], ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/], ['a token', /\b(ghp_|github_pat_|sk-ant-)[A-Za-z0-9_]{10,}/]])
+          if (re.test(txt)) hits.push(`${p}: ${name}`);
+      }
+    } catch {
+      /* reported by the static checks */
+    }
+    say({ name: 'release.private', pass: hits.length === 0, detail: hits.length ? hits.slice(0, 4).join('; ') : 'no home paths, tailnet hosts or keys in pack/' });
+  }
+
+  const staticOk = rows.every((r) => r.pass);
+  let partial = false;
+  if (!staticOnly && manifest && id && staticOk && slotEntries(manifest).length === 0) {
+    say({ name: 'run.stage', pass: true, detail: `no stage (kind ${manifest.kind}): nothing to run — static checks and themes only` });
+  } else if (!staticOnly && manifest && id && staticOk) {
+    const ids = manifest.looks && manifest.looks.length ? manifest.looks : [''];
+    if (lookArg && !ids.includes(lookArg)) say({ name: 'run.look', pass: false, detail: `no look "${lookArg}" (looks: ${ids.join(', ')})` });
+    else {
+      partial = !!lookArg && ids.length > 1;
+      try {
+        const { runChecks } = await import('./lib/run.mjs');
+        await runChecks(t.pack, manifest, id, { looks: lookArg ? [lookArg] : null, fast, factor, onRow: say });
+      } catch (e) {
+        say({ name: 'run.browser', pass: false, detail: String(e.message || e).slice(0, 300) });
+      }
+    }
+  } else if (!staticOnly && !staticOk) console.error('run checks skipped: the static checks failed');
+
+  const pass = rows.every((r) => r.pass) && !partial && !staticOnly;
+  const out = {
+    interface: INTERFACE,
+    kit: KIT_VERSION,
+    sha256: id, // the pack id
+    at: new Date().toISOString(),
+    pass,
+    ...(partial ? { partial: true } : {}),
+    ...(staticOnly ? { static_only: true } : {}),
+    ...(fast ? { fast: true } : {}),
+    ...(factor !== 1 ? { slow_host: factor } : {}),
+    checks: rows,
+  };
+  if (t.repo && !flag('--no-write') && id && !staticOnly) writeFileSync(join(t.repo, 'conformance.json'), JSON.stringify(out, null, 2) + '\n');
+  const failed = rows.filter((r) => !r.pass).length;
+  if (flag('--json')) console.log(JSON.stringify(out, null, 2));
+  else console.log(`${failed === 0 ? (partial ? 'PARTIAL' : staticOnly ? 'STATIC OK' : 'PASS') : 'FAIL'}  ${rows.length} checks, ${failed} failed, ${((Date.now() - t0) / 1000).toFixed(1)} s${id ? '  pack ' + id.slice(0, 12) : ''}`);
+  if (release && failed === 0) {
+    const commit = spawnSync('git', ['-C', t.repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+    const slug = spawnSync('git', ['-C', t.repo, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim().replace(/^.*[:/]([^/:]+\/[^/]+?)(\.git)?$/, '$1');
+    const line = { id: manifest.id, repo: slug || '<owner>/<repo>', commit, sha256: id, version: manifest.version, kind: manifest.kind, interface: manifest.interface };
+    console.log('\nregistry line (add it to ygg-skin/registry.json in a reviewed commit):\n' + JSON.stringify(line, null, 2));
+    console.log(`\nnext: commit conformance.json, then \`git tag v${manifest.version}\` on the commit above (the pack bytes at it are the ones hashed) and push both.`);
+  }
+  process.exit(failed === 0 ? 0 : 1);
+}

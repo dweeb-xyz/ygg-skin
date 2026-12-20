@@ -1,7 +1,7 @@
 {
  "base": "live-ok",
  "patch": {
-  "stage/presence.html": [
+  "stage/presence.live.html": [
    [
     "var st =",
     "var RTC = typeof RTCPeerConnection;\nvar st ="

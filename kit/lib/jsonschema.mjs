@@ -1,4 +1,4 @@
-// A small JSON Schema (2020-12 subset) validator, enough for schema/*.schema.json — so the kit has no dependencies.
+// A small JSON Schema (2020-12 subset) validator, enough for contract/*.schema.json — so the kit has no dependencies.
 // Supported: $ref (local "#/…"), type, enum, const, pattern, required, properties, additionalProperties,
 // propertyNames, items, minItems, maxItems, uniqueItems, minLength, maxLength, minimum, maximum, oneOf, anyOf,
 // allOf, if/then/else, not. Unknown keywords are ignored. validate(schema, data[, '#/$defs/x']) → string[] (empty = valid).

@@ -8,13 +8,14 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validate } from './lib/jsonschema.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const jobs = Number(args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : 3);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const slow = args.find((a) => a.startsWith('--slow-host'));
-const bases = { template: resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok'), 'live-main': resolve(here, 'fixtures/live-main'), stageless: resolve(here, 'fixtures/stageless') };
+const bases = { template: resolve(here, '../template/pack'), 'template-repo': resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok'), 'live-main': resolve(here, 'fixtures/live-main'), stageless: resolve(here, 'fixtures/stageless') };
 const negDir = resolve(here, 'fixtures/neg');
 const work = mkdtempSync(join(tmpdir(), 'ygg-skin-selftest-'));
 const results = [];
@@ -25,10 +26,10 @@ const report = (ok, name, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? '  — ' + detail : ''}`);
 };
 
-/** run kit/check on a pack dir → { code, doc } */
+/** run kit/ygg-skin check on a pack dir or repo → { code, doc } */
 function check(dir) {
   return new Promise((res) => {
-    const p = spawn(process.execPath, [join(here, 'check'), dir, '--fast', '--no-write', '--json', ...(slow ? [slow] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [join(here, 'ygg-skin'), 'check', dir, '--fast', '--no-write', '--json', ...(slow ? [slow] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', () => {});
@@ -102,16 +103,33 @@ const sync = () => {
   if (py.error) report(false, 'hash vectors (python)', 'python3 not available');
   else report(py.status === 0, 'hash vectors (python)', py.status === 0 ? 'agrees with node' : (py.stdout + py.stderr).trim());
   try {
-    const s = JSON.parse(readFileSync(join(here, 'feeder/story.json'), 'utf8'));
+    const reg = JSON.parse(readFileSync(resolve(here, '../registry.json'), 'utf8'));
+    const rs = JSON.parse(readFileSync(resolve(here, '../registry.schema.json'), 'utf8'));
+    const line = { id: 'x1', repo: 'o/skin-x', commit: 'a'.repeat(40), sha256: 'b'.repeat(64), version: '1.0.0', kind: 'drawn', interface: '>=1.0 <2' };
+    const bad = [{ ...line, kind: 'both' }, { ...line, looks: ['a'] }, { ...line, commit: 'abc' }];
+    const e1 = validate(rs, reg);
+    const e2 = validate(rs, [line]);
+    const e3 = bad.map((b) => validate(rs, [b]).length);
+    report(!e1.length && !e2.length && e3.every((n) => n > 0), 'registry.json + registry.schema.json', e1.concat(e2).slice(0, 2).join('; ') || `${reg.length} lines valid; a good line passes, 3 bad lines fail`);
+  } catch (e) {
+    report(false, 'registry.json + registry.schema.json', String(e.message));
+  }
+  const rule = spawnSync(process.execPath, ['--test', join(here, '../contract/snapshot.test.mjs')], { encoding: 'utf8' });
+  const pass = /ℹ pass (\d+)/.exec(rule.stdout || '');
+  report(rule.status === 0, 'state rule (contract/snapshot.ts) + story.json obeys it', rule.status === 0 ? `${pass ? pass[1] : '?'} tests` : (rule.stdout || rule.stderr).split('\n').filter((l) => /✖|Error|actual|expected/.test(l)).slice(0, 4).join(' | '));
+  try {
+    const s = JSON.parse(readFileSync(join(here, '../contract/story.json'), 'utf8'));
     const sorted = s.steps.every((st, i) => i === 0 || s.steps[i - 1].at <= st.at);
     const names = new Set(s.steps.map((x) => x.snap.state.pose));
     const want = ['idle', 'working', 'delegating', 'done', 'in', 'out', 'error', 'listening', 'speaking'];
+    const voiceOverError = s.steps.some((x) => x.snap.state.main === 'error' && x.snap.state.pose === 'listening'); // the error stays as a badge under the voice (§3.2)
+    const moments = s.steps.filter((x) => x.snap.state.pose === 'speaking' && x.weights).map((x) => `${x.snap.mood.emo}${x.snap.mood.stance ? '/' + x.snap.mood.stance : ''}`);
     const overlay = (st) => s.steps.filter((x) => x.snap.needs && x.snap.state.main === st).length;
     const feelings = new Set(s.steps.map((x) => x.snap.mood.emo).filter(Boolean));
     const sarcastic = s.steps.some((x) => x.snap.mood.stance === 'sarcastic');
     const missing = want.filter((p) => !names.has(p));
     const stateRule = s.steps.every((x) => !x.snap.needs || ['idle', 'done', 'working'].includes(x.snap.state.main)); // needs waits during error/in/out/delegating
-    const okT = s.duration_ms === 31000 && sorted && !missing.length && s.tracks.mic.values.length === 50 && s.tracks.mouth.values.length === 75 && overlay('idle') && overlay('working') && overlay('done') && stateRule && feelings.size >= 3 && sarcastic;
+    const okT = s.duration_ms === 31000 && sorted && !missing.length && s.tracks.mic.values.length === 50 && s.tracks.mouth.values.length === 75 && overlay('idle') && overlay('working') && overlay('done') && stateRule && feelings.size >= 3 && sarcastic && voiceOverError && moments[0] === 'calm' && moments.at(-1) === 'calm/sarcastic';
     report(okT, 'story.json', okT ? `${s.steps.length} steps, 31 s, needs overlay over idle/working/done, ${feelings.size} feelings + sarcastic, mic ${s.tracks.mic.values.length} + mouth ${s.tracks.mouth.values.length} samples` : `bad story (missing poses: ${missing.join(',') || 'none'})`);
   } catch (e) {
     report(false, 'story.json', String(e.message));
@@ -123,8 +141,8 @@ const schemaCheck = async () => {
   try {
     const { validate } = await import('./lib/jsonschema.mjs');
     const { liveSnap } = await import('./feeder/feed.js');
-    const root = JSON.parse(readFileSync(resolve(here, '../schema/snapshot.schema.json'), 'utf8'));
-    const story = JSON.parse(readFileSync(join(here, 'feeder/story.json'), 'utf8'));
+    const root = JSON.parse(readFileSync(resolve(here, '../contract/messages.schema.json'), 'utf8'));
+    const story = JSON.parse(readFileSync(join(here, '../contract/story.json'), 'utf8'));
     const errs = [];
     for (const st of story.steps) {
       const snap = { ...st.snap, look: 'x' };
@@ -134,9 +152,9 @@ const schemaCheck = async () => {
     const lv = { ygg: 'skin/1', kind: 'levels', mouth: 0.5, mic: 0 };
     errs.push(...validate(root, lv, '#/$defs/liveLevels'));
     for (const [k, t] of Object.entries(story.tracks)) if (t.values.some((v) => v < 0 || v > 1)) errs.push(`track ${k} leaves 0..1`);
-    report(errs.length === 0, 'story + live message vs snapshot.schema.json', errs.slice(0, 3).join('; ') || `${story.steps.length} snapshots valid`);
+    report(errs.length === 0, 'story + live message vs messages.schema.json', errs.slice(0, 3).join('; ') || `${story.steps.length} snapshots valid`);
   } catch (e) {
-    report(false, 'story + live message vs snapshot.schema.json', String(e.message));
+    report(false, 'story + live message vs messages.schema.json', String(e.message));
   }
 };
 

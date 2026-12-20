@@ -1,7 +1,7 @@
 {
  "base": "live-ok",
  "patch": {
-  "stage/presence.html": [
+  "stage/presence.live.html": [
    [
     "else if (d.kind === 'levels') {",
     "else if (d.kind === 'levels' && d.mic > 0.5) { undefinedFunction(); }\n  else if (d.kind === 'levels') {"

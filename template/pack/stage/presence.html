@@ -48,8 +48,10 @@ svg { display: block; width: 100%; height: 100%; }
 .needs-mark { display: none; }
 [data-needs] .needs-mark { display: inline; }
 
-/* badge size (≤ 56 px): the same stage, simplified — no satellites, no mouth, a thicker ring */
-[data-slot="badge"] .sat, [data-slot="badge"] .mouth { display: none; }
+/* the voice takes the stage over the work states; an error that is still held stays as a badge (data-state is the
+   work state, data-pose the voice on top of it) */
+.err-badge { display: none; }
+[data-state="error"][data-pose="speaking"] .err-badge, [data-state="error"][data-pose="listening"] .err-badge { display: inline; }
 
 /* the ring around the face listens: it breathes with the mic level */
 .ring { fill: none; stroke: var(--body); stroke-width: 4; opacity: 0; transform-box: fill-box; transform-origin: center; }
@@ -85,6 +87,7 @@ svg { display: block; width: 100%; height: 100%; }
     <g class="p p-listening"><circle class="eye" cx="162" cy="76" r="8"/><circle class="eye" cx="198" cy="76" r="8"/></g>
     <rect class="mouth" x="166" y="104" width="28" height="10" rx="5"/>
   </g>
+  <g class="err-badge"><circle cx="132" cy="44" r="15" fill="#ff6b6b"/><path d="M132 36 v10 M132 51 v2" stroke="#14213d" stroke-width="4" stroke-linecap="round"/></g>
   <g class="needs-mark"><circle cx="228" cy="44" r="15" fill="#b58bff"/><path d="M228 36 v10 M228 51 v2" stroke="#14213d" stroke-width="4" stroke-linecap="round"/></g>
 </svg>
 </body>

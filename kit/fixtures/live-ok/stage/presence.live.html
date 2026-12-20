@@ -13,7 +13,7 @@
 var COLORS = { idle:'#6aa3ff', working:'#ffb84d', delegating:'#ff9a5c', done:'#5fd38d', in:'#5fd3d3', out:'#5f8bd3',
                error:'#ff6b6b', needs:'#b58bff', speaking:'#7ee0a0', listening:'#ffd66b' };
 var MARKS = ['idle','working','delegating','done','in','out','error','needs','speaking','listening'];
-var st = { pose:'idle', mouth:0, mic:0, subs:0, needs:false, motion:'full' };
+var st = { pose:'idle', state:'idle', mouth:0, mic:0, subs:0, needs:false, motion:'full' };
 var frames = 0;
 var c = document.getElementById('c'), g = c.getContext('2d');
 function frame() {
@@ -29,6 +29,7 @@ function frame() {
   var mh = r * (0.04 + (st.pose === 'speaking' ? st.mouth : 0) * 0.5);
   g.fillRect(cx - r * 0.3, cy + r * 0.3, r * 0.6, mh);
   if (st.needs) { g.fillStyle = '#b58bff'; g.beginPath(); g.arc(cx + r * 1.1, cy - r * 0.9, r * 0.22, 0, 7); g.fill(); }
+  if (st.state === 'error' && st.pose !== 'error') { g.fillStyle = '#ff6b6b'; g.beginPath(); g.arc(cx - r * 1.1, cy - r * 0.9, r * 0.22, 0, 7); g.fill(); }   // the held error stays as a badge under the voice
   frames++;
   requestAnimationFrame(frame);
 }
@@ -36,7 +37,7 @@ window.addEventListener('message', function (e) {
   var d = e.data;
   if (!d || d.ygg !== 'skin/1') return;
   if (d.kind === 'hello') { st.motion = d.motion; parent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*'); }
-  else if (d.kind === 'snap') { st.pose = d.pose; st.subs = d.counts && d.counts.subs || 0; st.needs = !!d.needs; }
+  else if (d.kind === 'snap') { st.pose = d.pose; st.state = d.state; st.subs = d.counts && d.counts.subs || 0; st.needs = !!d.needs; }
   else if (d.kind === 'levels') { st.mouth = d.mouth || 0; st.mic = d.mic || 0; }
 });
 frame();

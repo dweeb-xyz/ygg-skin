@@ -1,7 +1,7 @@
 {
  "base": "live-ok",
  "patch": {
-  "stage/presence.html": [
+  "stage/presence.live.html": [
    [
     "<script>",
     "<script src=\"https://cdn.example.invalid/three.min.js\"></script>\n<script>"

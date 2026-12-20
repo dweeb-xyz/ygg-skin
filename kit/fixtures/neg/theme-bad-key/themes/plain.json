@@ -1,4 +1,21 @@
 {
- "--oz-bg": "#111",
- "--bg": "#222"
+  "id": "plain",
+  "desc": "plain · example",
+  "scheme": "dark",
+  "tone": "plain, neutral",
+  "tokens": {
+    "bg": "#111",
+    "surface": "#171b25",
+    "surface-hover": "#1e2330",
+    "border": "rgba(233,235,245,.14)",
+    "text": "#e9ebf5",
+    "dim": "#8c93a8",
+    "success": "#2f9e6a",
+    "active": "#c98a1a",
+    "danger": "#d4455a",
+    "info": "#4f7be0",
+    "rule": "solid",
+    "tick": 0,
+    "--bg": "#222"
+  }
 }

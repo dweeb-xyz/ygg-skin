@@ -19,7 +19,9 @@ const READY_MS = 3000; // a live stage says `ready` within this long after `load
 const CAPS = { delegating: true, error: true, fileIn: true, fileOut: true, levels: true, mood: true };
 
 /** a full snapshot (§3.1) for one pose — what the kit shows a stage to compare poses.
- *  pose 'needs' = the needs overlay (§3.2): over opts.over (default 'idle', or 'working'/'done'). */
+ *  pose 'needs' = the needs overlay (§3.2): over opts.over (default 'idle', or 'working'/'done').
+ *  pose 'speaking'/'listening' sit on the work state opts.work (default 'idle'); with work 'error' the error stays as
+ *  an overlay badge: state.main is 'error', state.pose the voice (§3.2). */
 export function snapshotFor(pose, o = {}) {
   return fixPose(snapshotRaw(pose, o));
 }
@@ -28,7 +30,7 @@ function snapshotRaw(pose, o) {
   const base = overlay ? o.over || 'idle' : pose;
   const speaking = pose === 'speaking';
   const listening = pose === 'listening';
-  const work = speaking || listening ? 'idle' : base;
+  const work = speaking || listening ? o.work || 'idle' : base; // o.work: the work state under the voice (e.g. 'error' = the badge)
   return {
     v: 1,
     look: o.look || 'default',

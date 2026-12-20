@@ -3,5 +3,8 @@
  "expect": [
   "run.poses"
  ],
- "why": "a drawn stage whose poses all look the same"
+ "why": "a drawn stage whose poses all look the same",
+ "also": [
+  "run.error-badge"
+ ]
 }

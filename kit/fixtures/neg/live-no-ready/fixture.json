@@ -1,7 +1,7 @@
 {
  "base": "live-ok",
  "patch": {
-  "stage/presence.html": [
+  "stage/presence.live.html": [
    [
     "st.motion = d.motion; parent.postMessage({ ygg: 'skin/1', kind: 'ready' }, '*'); }",
     "st.motion = d.motion; /* never answers */ }"

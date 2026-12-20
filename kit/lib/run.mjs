@@ -1,16 +1,15 @@
-// Run checks (spec §8.2): the stage framed exactly as §1 in headless Chromium, fed by the feeder.
+// Run checks (contract §8.2): the stage framed exactly as §1 in headless Chromium, fed by the feeder.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadPlaywright } from './playwright.mjs';
 import { listen, makeHandler } from './server.mjs';
-import { packPaths, slotEntries } from './pack.mjs';
+import { slotEntries, walkPack } from './pack.mjs';
 
 /** frame sizes per slot (CSS px): presence/home are a band, main is the whole portrait viewport */
 export const SIZES = {
   presence: [{ w: 360, h: 172 }, { w: 412, h: 260 }],
-  home: [{ w: 360, h: 172 }],
+  home: [{ w: 56, h: 56 }], // the small round figure of the roots bar and rows
   main: [{ w: 360, h: 640 }, { w: 412, h: 915 }],
-  badge: [{ w: 56, h: 56 }], // a drawn skin's presence stage again, at badge size (data-slot="badge")
 };
 /** two screenshots differ when more than MIN_DIFF of the frame's pixels change, or more than MIN_GRID of its 24x14 grid
  *  cells change — each beyond twice what the stage changes by itself between two idle shots (an animated stage has noise) */
@@ -34,11 +33,11 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
   };
   const factor = opts.factor || 1;
   const kind = manifest.kind;
-  const files = new Set(packPaths(manifest));
+  const files = new Set(walkPack(dir));
   const slotFiles = Object.fromEntries(slotEntries(manifest));
-  const allLooks = manifest.looks.map((l) => l.id);
+  const allLooks = manifest.looks && manifest.looks.length ? manifest.looks : [''];
   const looks = opts.looks && opts.looks.length ? opts.looks : allLooks;
-  const listed = manifest.poses;
+  const listed = manifest.poses || [];
   const poses = listed.filter((p) => p !== 'idle' && p !== 'needs');
   const levelsRead = (manifest.channels || []).includes('levels');
   const storySpeed = opts.speed || (opts.fast ? 8 : 1);
@@ -100,12 +99,13 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
     const idleShots = {}; // look → shot at the first presence size
     const looksNoise = {}; // look → idle noise at the first presence size
     const mainSlotRun = ['presence', 'main'].filter((s) => slotFiles[s]);
+    const lookTag = (l) => l || 'default';
 
     for (const look of looks) {
       for (const slot of mainSlotRun) {
         const sizes = SIZES[slot];
         for (const size of sizes) {
-          const tag = `${slot === 'presence' ? '' : slot + ' '}${look} ${size.w}x${size.h}`;
+          const tag = `${slot === 'presence' ? '' : slot + ' '}${lookTag(look)} ${size.w}x${size.h}`;
           const first = size === sizes[0];
           phase = `ready ${tag}`;
           const r = await begin(slot, size);
@@ -157,6 +157,19 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
               if (!bigger(d, noise)) bad.push(over);
             }
             R(`run.needs[${tag}]`, bad.length === 0, bad.length ? `the overlay does not show over ${bad.join(' and ')} (${seenN.join(' · ')})` : seenN.join(' · '));
+          }
+
+          // voice on during an error: the voice takes the stage, the error stays as a badge (§3.2)
+          if (listed.includes('error') && (listed.includes('listening') || listed.includes('speaking'))) {
+            phase = `error badge ${tag}`;
+            const vp = listed.includes('listening') ? 'listening' : 'speaking';
+            await showP(vp);
+            await wait(settle);
+            const plain = await shotOf();
+            await showP(vp, { work: 'error' });
+            await wait(settle);
+            const d = await diff(plain, await shotOf());
+            R(`run.error-badge[${tag}]`, bigger(d, noise), `${vp} with the work state error vs without differ by ${show(d)} (the error stays as a badge under the voice)`);
           }
 
           if (levelsRead) {
@@ -218,34 +231,8 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
         }
       }
 
-      // badge size (drawn skins): the presence stage again at 56×56 with data-slot="badge" — it must still show the state
-      if (kind === 'drawn' && slotFiles.presence) {
-        const size = SIZES.badge[0];
-        phase = `badge ${look}`;
-        const r = await begin('presence', size, 'full', 'badge');
-        if (!r.ok) R(`run.badge[${look}]`, false, r.why);
-        else {
-          const showB = (pose) => page.evaluate(([p, l]) => window.kit.show(p, { look: l }), [pose, look]);
-          await showB('idle');
-          await wait(settle);
-          const i1 = await shotOf();
-          await wait(Math.max(200, settle / 2));
-          const nB = await diff(i1, await shotOf());
-          const seenB = [];
-          const flat = [];
-          for (const pose of ['working', 'error']) {
-            await showB(pose);
-            await wait(settle);
-            const d = await diff(i1, await shotOf());
-            seenB.push(`${pose} ${show(d)}`);
-            if (!bigger(d, nB)) flat.push(pose);
-          }
-          R(`run.badge[${look}]`, flat.length === 0, flat.length ? `at 56×56 (data-slot="badge") ${flat.join(' and ')} look like idle — ${seenB.join(' · ')}` : `56×56 shows the state: ${seenB.join(' · ')}`);
-        }
-      }
-
       // the feeder story, once per look, in the first frame of the first stage slot, to its end
-      const slot = mainSlotRun[0];
+      const slot = mainSlotRun[0] || (slotFiles.home ? 'home' : null);
       if (slot) {
         const size = SIZES[slot][0];
         phase = `story ${look}`;
@@ -259,11 +246,11 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
           res.took = Date.now() - t0;
           await wait(settle);
         }
-        R(`run.story[${look}]`, !!res.ok, res.ok ? `${res.steps} steps in ${(res.took / 1000).toFixed(1)} s (speed ×${storySpeed}) in the ${slot} frame` : (res.errors || []).slice(0, 2).join('; '));
+        R(`run.story[${lookTag(look)}]`, !!res.ok, res.ok ? `${res.steps} steps in ${(res.took / 1000).toFixed(1)} s (speed ×${storySpeed}) in the ${slot} frame` : (res.errors || []).slice(0, 2).join('; '));
         const n2 = net.slice(nNet);
         const c2 = cons.slice(nCons);
-        R(`run.network[${look}]`, n2.length === 0, n2.length ? `${n2.length} request(s): ${n2.slice(0, 2).join(' | ')}` : '0 requests while the story ran');
-        R(`run.console[${look}]`, c2.length === 0, c2.length ? `${c2.length} error(s): ${c2.slice(0, 2).join(' | ')}` : '0 console errors while the story ran');
+        R(`run.network[${lookTag(look)}]`, n2.length === 0, n2.length ? `${n2.length} request(s): ${n2.slice(0, 2).join(' | ')}` : '0 requests while the story ran');
+        R(`run.console[${lookTag(look)}]`, c2.length === 0, c2.length ? `${c2.length} error(s): ${c2.slice(0, 2).join(' | ')}` : '0 console errors while the story ran');
       }
     }
 
@@ -290,17 +277,39 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
       R('run.looks', true, `skipped: only look "${looks[0]}" was run`);
     }
 
-    // the home slot, if any: it must at least be ready and clean
+    // the home slot (the small round figure): ready and clean at 56×56, and it must still show working and error
     if (slotFiles.home) {
-      phase = 'home slot';
-      const nC = cons.length;
-      const r = await begin('home', SIZES.home[0]);
-      if (r.ok) {
-        await page.evaluate(([l]) => window.kit.show('idle', { look: l }), [looks[0]]);
+      for (const look of looks) {
+        const size = SIZES.home[0];
+        const tag = `${lookTag(look)} ${size.w}x${size.h}`;
+        phase = `home ${tag}`;
+        const nC = cons.length;
+        const nN = net.length;
+        const r = await begin('home', size);
+        if (!r.ok) {
+          R(`run.home[${tag}]`, false, r.why);
+          continue;
+        }
+        const showH = (pose, o = {}) => page.evaluate(([p, oo]) => window.kit.show(p, oo), [pose, { look, ...o }]);
+        await showH('idle');
         await wait(settle);
+        const i1 = await shotOf();
+        await wait(Math.max(200, settle / 2));
+        const nH = await diff(i1, await shotOf());
+        const seenH = [];
+        const flat = [];
+        for (const pose of ['working', 'error'].filter((p) => listed.includes(p))) {
+          await showH(pose);
+          await wait(settle);
+          const d = await diff(i1, await shotOf());
+          seenH.push(`${pose} ${show(d)}`);
+          if (!bigger(d, nH)) flat.push(pose);
+        }
+        const c2 = cons.slice(nC);
+        const n2 = net.slice(nN);
+        const bad = [...c2.slice(0, 2), ...n2.slice(0, 2)];
+        R(`run.home[${tag}]`, flat.length === 0 && bad.length === 0, bad.length ? bad.join(' | ') : flat.length ? `at ${size.w}×${size.h} ${flat.join(' and ')} look like idle — ${seenH.join(' · ')}` : `ready, clean; ${seenH.length ? seenH.join(' · ') : 'no working/error poses listed'}`);
       }
-      const c2 = cons.slice(nC);
-      R('run.home', !!r.ok && c2.length === 0, r.ok ? (c2.length ? c2.slice(0, 2).join(' | ') : 'ready, clean') : r.why);
     }
   } finally {
     await browser.close().catch(() => {});

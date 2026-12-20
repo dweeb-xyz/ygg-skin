@@ -1,16 +1,19 @@
-// Static checks (spec §8.1). Pure file reads, no browser — the host runs these at install too.
-//   staticChecks(dir, { schemaDir, wordsKeys }) → [{ name, pass, detail }]
+// Static checks (contract §8.1). Pure file reads, no browser — the host runs these at install too.
+//   staticChecks(packDir, { contractDir, wordsKeys, packFile }) → [{ name, pass, detail }]
+//   packFile = the PACK.sha256 beside pack/ (checked against the files when given)
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from './jsonschema.mjs';
-import { packPaths, safePath, slotEntries } from './pack.mjs';
+import { packDir, safePath, slotEntries, themeEntries } from './pack.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const INTERFACE = '1.0';
 export const KIT_VERSION = '1.0.0';
 /** budgets (spec §1, §2): decimal KB/MB, so a pack that passes here passes a host that counts either way */
-export const BUDGET = { drawn: 300_000, live: 16_000_000, preview: 200_000, badge: 60_000 };
+export const BUDGET = { drawn: 300_000, live: 16_000_000, plain: 0, preview: 200_000 };
+/** the whole pack (every file of pack/) may not exceed this, by kind */
+export const PACK_MAX = { plain: 1_000_000, drawn: 1_500_000, live: 20_000_000 };
 
 const row = (name, pass, detail = '') => ({ name, pass, detail });
 const rd = (p) => readFileSync(p, 'utf8');
@@ -131,14 +134,16 @@ export function liveRules(html, label) {
 }
 
 // ---------------------------------------------------------------- the pack
+const TOKENS = ['bg', 'surface', 'surface-hover', 'border', 'text', 'dim', 'success', 'active', 'danger', 'info'];
+
 export function staticChecks(dir, opts = {}) {
-  const schemaDir = opts.schemaDir || resolve(here, '../../schema');
+  const contractDir = opts.contractDir || resolve(here, '../../contract');
   const keysFile = opts.wordsKeys || resolve(here, '../words-keys.json');
   const rows = [];
   const R = (name, pass, detail) => rows.push(row(name, pass, detail));
   const mfFile = join(dir, 'skin.json');
   if (!existsSync(mfFile)) {
-    R('manifest.json', false, 'no skin.json');
+    R('manifest.json', false, 'no skin.json in pack/');
     return rows;
   }
   let m;
@@ -149,111 +154,94 @@ export function staticChecks(dir, opts = {}) {
     R('manifest.json', false, 'skin.json is not JSON: ' + e.message);
     return rows;
   }
-  const errs = validate(JSON.parse(rd(join(schemaDir, 'skin.schema.json'))), m);
+  const errs = validate(JSON.parse(rd(join(contractDir, 'skin.schema.json'))), m);
   R('manifest.schema', errs.length === 0, errs.slice(0, 4).join('; '));
   if (errs.length) return rows; // later checks assume a well-formed manifest
   R('manifest.interface', interfaceOk(m.interface), `${m.interface} vs interface ${INTERFACE}`);
-  const ids = m.looks.map((l) => l.id);
-  const lookProblems = [];
-  if (new Set(ids).size !== ids.length) lookProblems.push('duplicate look id');
-  for (const k of Object.keys(m.voice || {})) if (!ids.includes(k)) lookProblems.push(`voice.${k} is not a look`);
-  for (const k of Object.keys(m.badge || {})) if (!ids.includes(k)) lookProblems.push(`badge.${k} is not a look`);
-  if (m.defaultTheme && !(m.themes || {})[m.defaultTheme]) lookProblems.push(`defaultTheme "${m.defaultTheme}" is not a theme`);
-  if (m.kind === 'live' && Object.keys(m.slots).length && !m.slots.presence && !m.slots.main) lookProblems.push('a live skin with a stage needs slots.presence or slots.main');
-  if ((m.slots.presence || m.slots.main) && m.looks.length === 0) lookProblems.push('a skin with a stage needs at least one look');
-  R('manifest.looks', lookProblems.length === 0, lookProblems.join('; '));
+  const looks = m.looks || [];
+  const problems = [];
+  for (const k of Object.keys(m.voice || {})) if (!looks.includes(k)) problems.push(`voice.${k} is not a look`);
+  if (m.themes.length && !m.themes.includes(m.default)) problems.push(`default "${m.default}" is not one of themes`);
+  if (m.recede && !m.slots.includes('main')) problems.push('"recede" is for the main slot');
+  R('manifest.consistent', problems.length === 0, problems.join('; '));
 
-  // files
-  let paths = [];
+  // the pack: every regular file of it ships and is hashed
+  let all = [];
+  let pk = null;
   try {
-    paths = packPaths(m);
+    pk = packDir(dir);
+    all = pk.paths;
+    R('pack.files', true, `${all.length} files, id ${pk.id.slice(0, 12)}…`);
   } catch (e) {
-    R('files.exist', false, e.message);
+    R('pack.files', false, e.message);
     return rows;
   }
-  const missing = paths.filter((p) => !existsSync(join(dir, p)) || !statSync(join(dir, p)).isFile());
-  R('files.exist', missing.length === 0, missing.length ? 'missing: ' + missing.join(', ') : `${paths.length} pack files`);
-  const have = (p) => !missing.includes(p);
+  if (opts.packFile != null) {
+    const same = opts.packFile === pk.text;
+    R('pack.sha256', same, same ? 'PACK.sha256 matches the files' : 'PACK.sha256 does not match pack/ — run `kit/ygg-skin pack`');
+  }
+  const total = all.reduce((n, p) => n + statSync(join(dir, p)).size, 0);
+  R('budget.pack', total <= PACK_MAX[m.kind], `${total} bytes in ${all.length} files (max ${PACK_MAX[m.kind]})`);
+
+  // what the manifest names must be there
+  const want = [...slotEntries(m).map((e) => e[1]), ...themeEntries(m).map((e) => e[1])];
+  if (m.words) want.push(m.words);
+  want.push(m.preview || 'preview.webp');
+  const missing = want.filter((p) => !all.includes(p));
+  R('files.exist', missing.length === 0, missing.length ? 'missing: ' + missing.join(', ') : `${want.length} named files`);
+  const have = (p) => all.includes(p);
 
   // stages
   const stages = slotEntries(m).filter(([, p]) => have(p));
+  let stageBytes = 0;
   for (const [slot, p] of stages) {
-    const size = statSync(join(dir, p)).size;
-    const max = BUDGET[m.kind];
-    R(`budget.stage[${slot}]`, size <= max, `${size} bytes (max ${max})`);
+    stageBytes += statSync(join(dir, p)).size;
     const html = rd(join(dir, p));
     for (const r of m.kind === 'drawn' ? drawnRules(html, slot) : liveRules(html, slot)) rows.push(r);
   }
+  const ceiling = m.budget ? m.budget.bytes : BUDGET[m.kind];
+  R('budget.stage', stageBytes <= ceiling && ceiling <= BUDGET[m.kind], `${stageBytes} bytes of stage files (budget ${ceiling}, kind maximum ${BUDGET[m.kind]})`);
 
   // preview
-  if (have(m.preview)) {
-    const buf = readFileSync(join(dir, m.preview));
+  const pv = m.preview || 'preview.webp';
+  if (have(pv)) {
+    const buf = readFileSync(join(dir, pv));
     const sz = webpSize(buf);
     const ratio = sz ? sz.w / sz.h : 0;
     R('preview.size', buf.length <= BUDGET.preview, `${buf.length} bytes (max ${BUDGET.preview})`);
     R('preview.format', !!sz && Math.abs(ratio - 1.5) <= 0.02, sz ? `${sz.w}×${sz.h} (3:2 wanted)` : 'not a .webp (RIFF/WEBP header)');
-  } else {
-    R('preview.size', false, 'no preview file');
   }
 
-  // badge stills (live skins): valid webp, round-crop => square, small
-  for (const [look, poses] of Object.entries(m.badge || {}))
-    for (const [pose, p] of Object.entries(poses)) {
-      if (!have(p)) continue;
-      const buf = readFileSync(join(dir, p));
-      const sz = webpSize(buf);
-      const problems = [];
-      if (!sz) problems.push('not a .webp');
-      else if (Math.abs(sz.w / sz.h - 1) > 0.02) problems.push(`${sz.w}×${sz.h} is not square`);
-      if (buf.length > BUDGET.badge) problems.push(`${buf.length} bytes (max ${BUDGET.badge})`);
-      R(`badge[${look}/${pose}]`, problems.length === 0, problems.join('; '));
-    }
-  if (m.kind === 'live' && !m.badge && stages.length) R('badge.stills', true, 'note: no badge stills — the host will show its own badge for this skin');
-
-  // themes (theme id -> file)
-  for (const [look, p] of Object.entries(m.themes || {})) {
+  // themes: themes/<id>.json, shape = contract/theme.schema.json, id = the file name
+  const themeSchema = JSON.parse(rd(join(contractDir, 'theme.schema.json')));
+  for (const [id, p] of themeEntries(m)) {
     if (!have(p)) continue;
-    const problems = [];
+    const pr = [];
     let t;
     try {
       t = JSON.parse(rd(join(dir, p)));
     } catch (e) {
-      problems.push('not JSON: ' + e.message);
+      pr.push('not JSON: ' + e.message);
     }
-    let vars = null;
-    let legacy = false;
     if (t) {
-      if (t === null || typeof t !== 'object' || Array.isArray(t)) problems.push('not an object');
-      else if ('vars' in t || 'name' in t) {
-        // the theme file: { name, vars: { --oz-*: … } }
-        if (typeof t.name !== 'string' || !t.name || [...t.name].length > 40) problems.push('"name" must be a string of 1–40 characters');
-        if (Object.keys(t).some((k) => k !== 'name' && k !== 'vars')) problems.push('only "name" and "vars" are allowed at the top');
-        if (t.vars === null || typeof t.vars !== 'object' || Array.isArray(t.vars)) problems.push('"vars" must be an object');
-        else vars = t.vars;
-      } else {
-        vars = t; // the earlier flat form { --oz-*: … } is still read (deprecated)
-        legacy = true;
-      }
-      if (vars)
-        for (const [k, v] of Object.entries(vars)) {
-          if (!/^--oz-[a-z0-9-]+$/.test(k)) problems.push(`key ${JSON.stringify(k)} is not --oz-*`);
-          else if (typeof v !== 'string') problems.push(`${k}: not a string`);
-          else if (/url\(/i.test(v)) problems.push(`${k}: url( is not allowed`);
-          else if (!/^[#%.,()\s\w/+*-]{1,120}$/.test(v)) problems.push(`${k}: ${JSON.stringify(v)} is not a colour or length`);
-        }
+      pr.push(...validate(themeSchema, t).slice(0, 3));
+      if (t.id !== id) pr.push(`"id" is ${JSON.stringify(t.id)}, the file is ${id}.json`);
+      if (t.tokens && !pr.length) for (const k of TOKENS) if (/url\(/i.test(t.tokens[k])) pr.push(`${k}: url( is not allowed`);
     }
-    R(`themes[${look}]`, problems.length === 0, problems.slice(0, 3).join('; ') || (legacy ? 'note: flat form (deprecated) — write { name, vars }' : `${Object.keys(vars || {}).length} vars`));
+    R(`themes[${id}]`, pr.length === 0, pr.slice(0, 3).join('; ') || `${t.scheme}, ${t.tokens.rule} rules`);
   }
+  const strays = all.filter((p) => /^themes\/[^/]+\.json$/.test(p) && !m.themes.includes(p.slice(7, -5)));
+  R('themes.unlisted', strays.length === 0, strays.length ? 'not in skin.json themes: ' + strays.join(', ') : '');
 
   // words
   if (m.words && have(m.words)) {
-    const problems = [];
+    const pr = [];
     const unknown = [];
     let w;
     try {
       w = JSON.parse(rd(join(dir, m.words)));
     } catch (e) {
-      problems.push('not JSON: ' + e.message);
+      pr.push('not JSON: ' + e.message);
     }
     if (w) {
       let known = null;
@@ -262,14 +250,14 @@ export function staticChecks(dir, opts = {}) {
       } catch {
         /* no key list: nothing to compare */
       }
-      if (typeof w !== 'object' || Array.isArray(w) || w === null) problems.push('not an object');
+      if (typeof w !== 'object' || Array.isArray(w) || w === null) pr.push('not an object');
       else
         for (const [k, v] of Object.entries(w)) {
-          if (typeof v !== 'string' || v.length < 1 || [...v].length > 40 || /[\u0000-\u001f]/.test(v)) problems.push(`${k}: must be 1–40 printable characters`);
+          if (typeof v !== 'string' || v.length < 1 || [...v].length > 40 || /[\u0000-\u001f]/.test(v)) pr.push(`${k}: must be 1–40 printable characters`);
           if (known && !known.has(k)) unknown.push(k);
         }
     }
-    R('words', problems.length === 0, problems.slice(0, 3).join('; ') || (unknown.length ? `ignored keys (unknown to the host): ${unknown.join(', ')}` : ''));
+    R('words', pr.length === 0, pr.slice(0, 3).join('; ') || (unknown.length ? `ignored keys (unknown to the host): ${unknown.join(', ')}` : ''));
   }
 
   // channels

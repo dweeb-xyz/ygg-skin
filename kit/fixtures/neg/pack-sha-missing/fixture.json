@@ -1,0 +1,6 @@
+{
+ "base": "template-repo",
+ "delete": ["PACK.sha256"],
+ "expect": ["pack.sha256"],
+ "why": "a skin repo with no PACK.sha256"
+}

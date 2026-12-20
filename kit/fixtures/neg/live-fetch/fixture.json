@@ -1,7 +1,7 @@
 {
  "base": "live-ok",
  "patch": {
-  "stage/presence.html": [
+  "stage/presence.live.html": [
    [
     "frame();\nsetInterval",
     "frame();\nfetch('/beacon?from=stage').catch(function(){});\nsetInterval"

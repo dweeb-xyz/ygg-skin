@@ -1,14 +1,5 @@
 [
   {
-    "id": "yggdrasil",
-    "repo": "dweeb-xyz/skin-yggdrasil",
-    "commit": "0b84d0c3dd09b542ef64eb5a6d1f8aadbdb3eacc",
-    "sha256": "69ccb2d65fceadf28e1bb96bc360df249e6e122c6682c74e68e07d278dd44193",
-    "kind": "drawn",
-    "interface": ">=1.0 <2",
-    "looks": []
-  },
-  {
     "id": "blob",
     "repo": "dweeb-xyz/skin-blob",
     "commit": "e667709e64ead8ba359894681a39f9b0b2b814ce",

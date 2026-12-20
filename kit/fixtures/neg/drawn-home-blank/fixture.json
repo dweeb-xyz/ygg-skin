@@ -1,15 +1,6 @@
 {
  "base": "template",
- "patch": {
-  "stage/presence.html": [
-   [
-    "[data-slot=\"badge\"] .sat, [data-slot=\"badge\"] .mouth { display: none; }",
-    "[data-slot=\"badge\"] svg { display: none; }"
-   ]
-  ]
- },
- "expect": [
-  "run.badge"
- ],
- "why": "at badge size (data-slot=\"badge\") the stage draws nothing"
+ "patch": { "stage/home.html": [ [".disc { fill: var(--body); }", ".disc { fill: #6aa3ff; }"] ] },
+ "expect": ["run.home"],
+ "why": "the home (56 px round figure) ignores the state: working and error look like idle"
 }

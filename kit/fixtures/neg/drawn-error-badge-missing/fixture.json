@@ -1,0 +1,6 @@
+{
+ "base": "template",
+ "patch": { "stage/presence.html": [ ["[data-state=\"error\"][data-pose=\"speaking\"] .err-badge, [data-state=\"error\"][data-pose=\"listening\"] .err-badge { display: inline; }", ""] ] },
+ "expect": ["run.error-badge"],
+ "why": "the voice is on while an error is held, and the error shows nowhere (it should stay as a badge)"
+}

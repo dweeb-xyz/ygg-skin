@@ -1,0 +1,6 @@
+{
+ "base": "template-repo",
+ "pad": { "pack/RECIPE.md": 20 },
+ "expect": ["pack.sha256"],
+ "why": "a file of pack/ changed after PACK.sha256 was written (run `kit/ygg-skin pack`)"
+}

@@ -1,6 +1,10 @@
 {
  "base": "template",
- "pad": { "stage/presence.html": 310000 },
- "expect": ["budget.stage"],
+ "pad": {
+  "stage/presence.html": 310000
+ },
+ "expect": [
+  "budget.stage"
+ ],
  "why": "a drawn stage over 300 KB (the selftest pads the template's stage with an HTML comment)"
 }
