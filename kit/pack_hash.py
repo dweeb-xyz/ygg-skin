@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Python twin of kit/pack-hash.mjs (spec §2.2). Standard library only.
+"""Python twin of kit/pack-hash.mjs (contract §2.2). Standard library only.
 
-  pack_hash.py <pack dir> [--files]   print the pack hash
+  pack_hash.py <pack dir> [--text]    print the pack id (or the PACK.sha256 text)
   pack_hash.py --vectors [file]       check kit/fixtures/hash-vectors.json (default); exit 0 if all pass
 
-The brain implements the same rule in Rust and must agree on the vectors."""
+pack/ holds exactly what ships; PACK.sha256 = "<hex>  <path>\\n" per regular file, sorted bytewise by UTF-8 path;
+the pack id = sha256 of those bytes. The brain implements the same rule in Rust and must agree on the vectors."""
 import base64
 import hashlib
 import json
 import os
+import re
 import sys
 
 
@@ -17,68 +19,54 @@ def sha256hex(b: bytes) -> str:
 
 
 def safe_path(p) -> bool:
-    return (isinstance(p, str) and p != "" and not p.startswith("/") and "\\" not in p and "\0" not in p
-            and all(s not in ("", ".", "..") for s in p.split("/")))
+    return (isinstance(p, str) and p != "" and not p.startswith("/") and "\\" not in p
+            and not re.search(r"[\x00-\x1f\x7f]", p) and all(s not in ("", ".", "..") for s in p.split("/")))
 
 
-def pack_paths(manifest: dict) -> list:
-    s = {"skin.json"}
-    cand = []
-    for v in (manifest.get("slots") or {}).values():
-        cand.append(v if isinstance(v, str) else (v or {}).get("stage"))  # a slot is a path, or (main) {stage, recede}
-    cand += list((manifest.get("themes") or {}).values())
-    cand += [manifest.get("words"), manifest.get("preview")]
-    for poses in (manifest.get("badge") or {}).values():  # badge stills: look -> pose -> path
-        cand += list(poses.values())
-    for p in cand:
-        if p is None:
-            continue
+def key(p: str) -> bytes:  # bytewise order of the UTF-8 form (not locale order, not UTF-16 code unit order)
+    return p.encode("utf-8")
+
+
+def pack_text(entries) -> str:
+    paths = [p for p, _ in entries]
+    for p in paths:
         if not safe_path(p):
             raise ValueError("unsafe pack path: %r" % (p,))
-        s.add(p)
-    # bytewise order of the UTF-8 form (not locale order, not UTF-16 code unit order)
-    return sorted(s, key=lambda p: p.encode("utf-8"))
+    if len(set(paths)) != len(paths):
+        raise ValueError("a path twice in the pack")
+    return "".join("%s  %s\n" % (sha256hex(b), p) for p, b in sorted(entries, key=lambda e: key(e[0])))
 
 
-def hash_text(entries) -> str:
-    rows = sorted(entries, key=lambda e: e[0].encode("utf-8"))
-    return "".join("%s\t%s\n" % (p, sha256hex(b)) for p, b in rows)
+def pack_id(text: str) -> str:
+    return sha256hex(text.encode("utf-8"))
 
 
-def pack_hash_files(files: dict):
+def pack_files(files: dict):
     if "skin.json" not in files:
         raise ValueError("no skin.json")
-    paths = pack_paths(json.loads(files["skin.json"].decode("utf-8")))
-    entries = []
-    for p in paths:
-        if p not in files:
-            raise ValueError("pack file missing: " + p)
-        entries.append((p, files[p]))
-    text = hash_text(entries)
-    return sha256hex(text.encode("utf-8")), paths, text
+    text = pack_text(list(files.items()))
+    return pack_id(text), text
 
 
-def pack_hash_dir(d: str):
-    files = {}
-    mf = os.path.join(d, "skin.json")
-    if not os.path.isfile(mf):
+def pack_dir(d: str):
+    if not os.path.isfile(os.path.join(d, "skin.json")):
         raise ValueError("no skin.json in " + d)
-    with open(mf, "rb") as f:
-        files["skin.json"] = f.read()
-    for p in pack_paths(json.loads(files["skin.json"].decode("utf-8"))):
-        fp = os.path.join(d, *p.split("/"))
-        if not os.path.isfile(fp):
-            raise ValueError("pack file missing: " + p)
-        with open(fp, "rb") as f:
-            files[p] = f.read()
-    return pack_hash_files(files)
+    files = {}
+    for root, dirs, names in os.walk(d, followlinks=False):
+        for n in dirs + names:
+            full = os.path.join(root, n)
+            if os.path.islink(full):
+                raise ValueError("not a regular file in the pack: " + os.path.relpath(full, d))
+        for n in names:
+            full = os.path.join(root, n)
+            rel = os.path.relpath(full, d).replace(os.sep, "/")
+            with open(full, "rb") as f:
+                files[rel] = f.read()
+    return pack_files(files)
 
 
 def vector_files(v: dict) -> dict:
-    out = {}
-    for p, c in v["files"].items():
-        out[p] = base64.b64decode(c["b64"]) if "b64" in c else c["text"].encode("utf-8")
-    return out
+    return {p: (base64.b64decode(c["b64"]) if "b64" in c else c["text"].encode("utf-8")) for p, c in v["files"].items()}
 
 
 def main(argv) -> int:
@@ -90,22 +78,30 @@ def main(argv) -> int:
         bad = 0
         for v in doc["vectors"]:
             try:
-                got, paths, text = pack_hash_files(vector_files(v))
+                got, text = pack_files(vector_files(v))
             except Exception as e:  # noqa: BLE001
-                got, paths, text = "error: %s" % e, None, None
-            ok = got == v["sha256"] and paths == v["pack"] and text == v["text"]
+                got, text = "error: %s" % e, None
+            ok = got == v["id"] and text == v["text"]
             bad += 0 if ok else 1
             print("%s %s  %s" % ("ok  " if ok else "FAIL", v["name"], got))
+        for v in doc.get("invalid", []):
+            try:
+                pack_files(vector_files(v))
+                refused = False
+            except Exception:  # noqa: BLE001
+                refused = True
+            bad += 0 if refused else 1
+            print("%s refused: %s" % ("ok  " if refused else "FAIL", v["name"]))
         return 1 if bad else 0
     if not pos:
-        print("usage: pack_hash.py <pack dir> [--files] | --vectors [file]", file=sys.stderr)
+        print("usage: pack_hash.py <pack dir> [--text] | --vectors [file]", file=sys.stderr)
         return 2
     try:
-        h, paths, _ = pack_hash_dir(pos[0])
+        h, text = pack_dir(pos[0])
     except Exception as e:  # noqa: BLE001
         print("pack_hash: %s" % e, file=sys.stderr)
         return 1
-    print("\n".join(paths) if "--files" in argv else h)
+    sys.stdout.write(text if "--text" in argv else h + "\n")
     return 0
 
 
