@@ -105,9 +105,35 @@ const sync = () => {
   }
 };
 
+// the story, the feeder's live message and the snapshot schema agree (contract §3.1, §4.2)
+const schemaCheck = async () => {
+  try {
+    const { validate } = await import('./lib/jsonschema.mjs');
+    const { liveSnap } = await import('./feeder/feed.js');
+    const root = JSON.parse(readFileSync(resolve(here, '../schema/snapshot.schema.json'), 'utf8'));
+    const story = JSON.parse(readFileSync(join(here, 'feeder/story.json'), 'utf8'));
+    const live = { $defs: root.$defs, properties: root.properties, $ref: '#/$defs/liveSnap' };
+    const errs = [];
+    for (const st of story.steps) {
+      const snap = { ...st.snap, look: 'x' };
+      errs.push(...validate(root, snap).map((e) => `${st.name}@${st.at}: ${e}`));
+      errs.push(...validate(live, liveSnap(snap)).map((e) => `live ${st.name}@${st.at}: ${e}`));
+    }
+    const lv = { ygg: 'skin/1', kind: 'levels', mouth: 0.5, mic: 0 };
+    errs.push(...validate({ $defs: root.$defs, $ref: '#/$defs/liveLevels' }, lv));
+    for (const [k, t] of Object.entries(story.tracks)) if (t.values.some((v) => v < 0 || v > 1)) errs.push(`track ${k} leaves 0..1`);
+    report(errs.length === 0, 'story + live message vs snapshot.schema.json', errs.slice(0, 3).join('; ') || `${story.steps.length} snapshots valid`);
+  } catch (e) {
+    report(false, 'story + live message vs snapshot.schema.json', String(e.message));
+  }
+};
+
 const t0 = Date.now();
 const queue = only ? tasks.filter((_, i) => (i < 2 ? ['template', 'live-ok'][i] === only : readdirSync(negDir).sort()[i - 2] === only)) : tasks;
-if (!only) sync();
+if (!only) {
+  sync();
+  await schemaCheck();
+}
 await Promise.all(Array.from({ length: Math.max(1, jobs) }, async () => { for (let t; (t = queue.shift()); ) await t(); }));
 rmSync(work, { recursive: true, force: true });
 console.log(`${bad ? 'SELFTEST FAIL' : 'SELFTEST PASS'}  ${results.length} checks, ${bad} failed, ${((Date.now() - t0) / 1000).toFixed(0)} s`);

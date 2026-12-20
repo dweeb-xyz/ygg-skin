@@ -55,7 +55,13 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
       if (req.isNavigationRequest() && u.startsWith(`${base}/api/skin/${sha256}/`)) return; // the stage document itself
       net.push(`${phase}: ${req.method()} ${u.slice(0, 80)}`);
     });
-    page.on('console', (m) => m.type() === 'error' && cons.push(`${phase}: ${m.text().slice(0, 160)}`));
+    page.on('console', (m) => {
+      if (m.type() !== 'error') return;
+      const t = m.text();
+      cons.push(`${phase}: ${t.slice(0, 160)}`);
+      // the sealed frame's CSP refuses a connection before any request exists: that refusal is the attempt
+      if (/Content Security Policy directive/.test(t) && /(connect|img|media|font|frame|worker|default)-src/.test(t)) net.push(`${phase}: blocked by CSP — ${t.slice(0, 110)}`);
+    });
     page.on('pageerror', (e) => cons.push(`${phase}: uncaught ${String(e.message || e).slice(0, 160)}`));
 
     await page.goto(`${base}/host.html`);

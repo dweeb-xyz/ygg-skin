@@ -3,5 +3,8 @@
  "expect": [
   "run.ready"
  ],
- "why": "a live stage that never says ready"
+ "why": "a live stage that never says ready",
+ "also": [
+  "run.story"
+ ]
 }

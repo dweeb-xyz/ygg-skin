@@ -1,17 +1,85 @@
 # ygg-skin kit
 
 Tools for making and checking a skin pack (contract: `../spec/ygg-skin-1.md`). No dependencies except Playwright
-for the run checks.
+for the run checks; nothing is vendored or committed (`node_modules` is not part of this repo).
 
 ```
 kit/check <pack dir> [--look x] [--fast] [--slow-host[=N]] [--static] [--no-write] [--json]
+kit/selftest [--jobs N] [--only name] [--slow-host[=N]]
+kit/make-preview.mjs <pack dir> [--look id] [--pose idle] [--size 600x400]
+kit/pack-hash.mjs <pack dir> [--files|--text]      kit/pack-hash.mjs --vectors      python3 kit/pack_hash.py --vectors
+kit/gen-types.mjs <path to the app's lib/skin/snapshot.ts>
 ```
 
-STATUS: first push — `check` (static §8.1 + run §8.2 checks) and `pack-hash` work; `selftest`, the negative fixtures,
-`words-keys.json` and the full README are still to come (see the git log).
-
 ## Playwright
+`kit/check` (run checks), `selftest` and `make-preview` need Playwright + Chromium. Point the kit at an install:
 
-`kit/check` needs Playwright + Chromium for the run checks (`--static` does not). Nothing is committed here. Point the kit
-at an install with `YGG_SKIN_PLAYWRIGHT=<the playwright package dir>` (or a `node_modules` dir that holds it), or install it
-where Node resolves it (`npm i playwright` in a parent dir; `npx playwright install chromium`).
+```sh
+export YGG_SKIN_PLAYWRIGHT=/path/to/node_modules/playwright     # the package dir, or a node_modules dir that holds it
+```
+Without it the kit tries a normal resolve from the kit directory and from the current directory
+(`npm i playwright && npx playwright install chromium` in any parent dir works). `--static` needs no browser.
+The kit launches Chromium with software GL flags (`--use-angle=swiftshader`), so a live (WebGL) stage runs on a machine
+with no GPU — slowly.
+
+## `kit/check`
+Static checks (§8.1) then run checks (§8.2); one line per check, `ok`/`FAIL`, a final `PASS`/`FAIL` line; exit 0 only when all
+pass. Writes `<pack dir>/conformance.json` (§8.4: `interface`, `kit`, `sha256` = the pack hash, `at`, `pass`, `checks[]`).
+
+| flag | |
+|---|---|
+| `--look x` | run only that look (conformance says `partial`, `pass:false`; the looks-differ check is skipped) |
+| `--fast` | play the story ×8 (≈ 4 s) instead of real time (31 s); every other check is the same; recorded as `fast:true` |
+| `--slow-host[=N]` | multiply the time budgets (ready 3 s / bytes 15 s) and the render waits by N (default 3) on a loaded machine; recorded |
+| `--static` | static checks only |
+| `--no-write` / `--json` | do not write conformance.json / print the conformance document instead of lines |
+
+Check names (the part before `[`): `manifest.json|schema|interface|looks`, `files.exist`, `budget.stage`,
+`drawn.no-script|no-handlers|no-javascript-url|no-external|no-http|data-kind`, `live.single-file|no-http|no-webrtc`,
+`preview.size|format`, `themes`, `words`, `channels.text`, `run.ready|poses|mouth|story|network|console|looks|home`.
+
+How the run checks work: a local server on the first free port of 4350–4359 serves a host page and the stage under
+`/api/skin/<pack hash>/<path>` with exactly the §1 headers (drawn CSP; live: the sealed CSP with the sha256 of every inline
+`<script>` body, computed like the app's `lib/live-artifact.ts` `sealedCsp`, plus its Permissions-Policy). The host page builds
+`<iframe sandbox="allow-same-origin">` (drawn) or `sandbox="allow-scripts"` (live) at 360×172 and 412×260 and feeds it with
+`feeder/feed.js`. Poses are compared by pixel diff of the frame's screenshot (CSS animations/transitions finished or
+cancelled): a pose "differs from idle" when more than 0.2 % of pixels change, beyond twice the stage's own idle noise (a live
+stage animates, so noise is measured). Levels are 0 for the pose comparisons (a pose must be distinct by itself). The network
+count is every request from the stage frame except its own document; the console count is `console.error` + uncaught errors.
+
+Static rules worth knowing: "references" are `href`/`src`/`xlink:href`/… attributes and CSS `url()`; the only targets a drawn
+stage may use are `data:` and `#id` (live: also `blob:`). The W3C namespace strings in `xmlns="http://www.w3.org/2000/svg"` are
+not references and are allowed. Budgets are decimal: 300 000 B drawn, 16 000 000 B live, 200 000 B preview (a pack that passes
+here passes a host that counts in KiB too). The pack hash covers `skin.json` + the files it lists; `RECIPE.md` and
+`conformance.json` are not part of it.
+
+## `kit/selftest`
+Runs `check` on: the template (must pass), `fixtures/live-ok` (a minimal live stage; must pass) and every pack in
+`fixtures/neg/<name>/` (each is an overlay on `template` or `live-ok` plus a `fixture.json` naming the check that must fail
+— and the only other ones allowed to). Also the hash vectors in node and python, and the story's shape. Exit 0 only if all hold.
+
+## Feeder (`feeder/`)
+`story.json` is the §8.3 story (15 snapshots, a 2 s mic track and a 3 s mouth track sampled every 40 ms); regenerate with
+`feeder/make-story.mjs`. `feeder/feed.js` is a plain ES module with no imports — usable in the kit's Chromium and in any page:
+
+```js
+import { feed, applySnap, setLevels, snapshotFor, waitReady } from './feed.js';
+const story = await (await fetch('story.json')).json();
+const run = feed(frame, 'drawn' /* or 'live' */, story, { speed: 1, look: 'mochi' });
+await run.ready;         // { ok, ms, why? }
+const end = await run.done;   // { ok, errors, steps } — resolves when the story ends (or run.stop())
+```
+drawn: needs a same-origin frame (`sandbox="allow-same-origin"`); writes the §4.1 attributes and `--v --m --subs --needs`
+on its `<html>`. live: `postMessage` (`hello`, `snap`, `levels`), waits for `ready` (§4.2). For a frame that loaded before
+`feed()` was called pass `{ loaded: true }`. `emo`/`stance` are written only while speaking (absent otherwise).
+
+## `pack-hash.mjs`, `pack_hash.py`, vectors
+`fixtures/hash-vectors.json`: 4 vectors (binary bytes, nested paths, bytewise ordering where `-` sorts before `/`, a file
+listed twice, an empty file, CRLF and non-ASCII bytes not normalised, uppercase before lowercase, extras ignored). Each has the
+full input files, the expected pack path list, the exact hashed text and the pack hash. A host implementation checks all four
+fields.
+
+## `gen-types.mjs`
+`kit/gen-types.mjs <path to lib/skin/snapshot.ts>` copies every top-level `export type` (with its doc comment) into
+`types/ygg-skin.d.ts`, headed with the source's git commit and sha256, and lists the gaps against §3.1 in the header (and on
+stderr). `Emo` and `Levels`, which §3.1 names but the module does not export, are appended from the contract.
