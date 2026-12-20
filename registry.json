@@ -2,8 +2,8 @@
   {
     "id": "mochi",
     "repo": "dweeb-xyz/skin-blob",
-    "commit": "515e89dad47edba670bbd9c15fdd552a56eab4ab",
-    "sha256": "957bdf54356cd10e35e66d5f812d502366661c685b5e7f7e79f450c26534ee82",
+    "commit": "bd0a3aa51ab041eab95fe822ee75df56bdb8e33c",
+    "sha256": "018d315ddf7d07db9521cb0dc85a52e6b1b277f23077aed529be644225f1e03f",
     "kind": "drawn",
     "interface": ">=1.0 <2",
     "looks": [
