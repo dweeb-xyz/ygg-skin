@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 const jobs = Number(args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : 3);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const slow = args.find((a) => a.startsWith('--slow-host'));
-const bases = { template: resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok') };
+const bases = { template: resolve(here, '../template'), 'live-ok': resolve(here, 'fixtures/live-ok'), stageless: resolve(here, 'fixtures/stageless') };
 const negDir = resolve(here, 'fixtures/neg');
 const work = mkdtempSync(join(tmpdir(), 'ygg-skin-selftest-'));
 const results = [];
@@ -62,7 +62,7 @@ function build(name) {
 
 const tasks = [];
 // positives
-for (const [name, dir] of [['template', bases.template], ['live-ok', bases['live-ok']]])
+for (const [name, dir] of Object.entries(bases))
   tasks.push(async () => {
     const dest = join(work, 'pos-' + name);
     cpSync(dir, dest, { recursive: true });
@@ -128,7 +128,8 @@ const schemaCheck = async () => {
 };
 
 const t0 = Date.now();
-const queue = only ? tasks.filter((_, i) => (i < 2 ? ['template', 'live-ok'][i] === only : readdirSync(negDir).sort()[i - 2] === only)) : tasks;
+const posNames = Object.keys(bases);
+const queue = only ? tasks.filter((_, i) => (i < posNames.length ? posNames[i] === only : readdirSync(negDir).sort()[i - posNames.length] === only)) : tasks;
 if (!only) {
   sync();
   await schemaCheck();

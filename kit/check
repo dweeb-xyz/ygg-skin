@@ -10,7 +10,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { INTERFACE, KIT_VERSION, staticChecks } from './lib/static.mjs';
-import { packHashDir } from './lib/pack.mjs';
+import { packHashDir, slotEntries } from './lib/pack.mjs';
 
 const args = process.argv.slice(2);
 const val = (f) => {
@@ -46,7 +46,9 @@ try {
   /* reported by the static checks */
 }
 let partial = false;
-if (!flag('--static') && manifest && sha256 && staticOk) {
+if (!flag('--static') && manifest && sha256 && staticOk && slotEntries(manifest).length === 0) {
+  say({ name: 'run.stage', pass: true, detail: 'no stage (slots {}): nothing to run — static checks, themes and words only' });
+} else if (!flag('--static') && manifest && sha256 && staticOk) {
   const ids = manifest.looks.map((l) => l.id);
   if (lookArg && !ids.includes(lookArg)) {
     say({ name: 'run.look', pass: false, detail: `no look "${lookArg}" (looks: ${ids.join(', ')})` });

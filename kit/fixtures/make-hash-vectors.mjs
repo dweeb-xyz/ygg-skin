@@ -72,6 +72,34 @@ const vectors = [
       'a-preview.webp': B([1, 2, 3]),
     },
   },
+  {
+    name: 'live skin claiming main (object form {stage, recede}) with badge stills (look -> pose -> path); a still listed twice is hashed once',
+    files: {
+      'skin.json': json(
+        base({
+          kind: 'live',
+          slots: { presence: 'stage/presence.live.html', main: { stage: 'stage/main.live.html', recede: true } },
+          badge: { one: { idle: 'badge/one-idle.webp', working: 'badge/one-working.webp', error: 'badge/one-idle.webp' } },
+        })
+      ),
+      'stage/presence.live.html': T('<html><script>presence</script></html>'),
+      'stage/main.live.html': T('<html><script>main</script></html>'),
+      'badge/one-idle.webp': B([9, 9, 9]),
+      'badge/one-working.webp': B([8, 8]),
+      'preview.webp': B([7]),
+      'badge/unlisted.webp': B([6]),
+    },
+  },
+  {
+    name: 'stage-less skin (slots {}): themes as {name, vars}, words, preview, defaultTheme (not a file)',
+    files: {
+      'skin.json': json(base({ slots: {}, looks: [], poses: [], channels: [], themes: { dusk: 'themes/dusk.json', dawn: 'themes/dawn.json' }, defaultTheme: 'dusk', words: 'words.json' })),
+      'themes/dusk.json': json({ name: 'Dusk', vars: { '--oz-bg': '#10131a' } }),
+      'themes/dawn.json': json({ name: 'Dawn', vars: { '--oz-bg': '#fdf5ea' } }),
+      'words.json': json({ working: 'working…' }),
+      'preview.webp': B([5, 5]),
+    },
+  },
 ];
 
 for (const v of vectors) {

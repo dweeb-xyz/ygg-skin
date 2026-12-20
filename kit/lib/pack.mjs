@@ -11,7 +11,12 @@ export function safePath(p) {
     p.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
 }
 
-/** the files that make a pack: skin.json plus what it lists (slots, themes, words, preview), deduplicated and
+/** a slot's stage file: the value is a path, or (main) { stage, recede } */
+export const slotFile = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? v.stage : null);
+/** [[slot, path]] for every stage the manifest names */
+export const slotEntries = (manifest) => Object.entries(manifest.slots || {}).map(([k, v]) => [k, slotFile(v)]).filter(([, p]) => p);
+
+/** the files that make a pack: skin.json plus what it lists (slots, themes, words, preview, badge stills), deduplicated and
  *  sorted by path (bytewise on the UTF-8 form). Throws on a manifest that is not JSON or names an unsafe path. */
 export function packPaths(manifest) {
   const set = new Set(['skin.json']);
@@ -20,10 +25,11 @@ export function packPaths(manifest) {
     if (!safePath(p)) throw new Error(`unsafe pack path: ${JSON.stringify(p)}`);
     set.add(p);
   };
-  for (const p of Object.values(manifest.slots || {})) add(p);
+  for (const [, p] of slotEntries(manifest)) add(p);
   for (const p of Object.values(manifest.themes || {})) add(p);
   add(manifest.words);
   add(manifest.preview);
+  for (const poses of Object.values(manifest.badge || {})) for (const p of Object.values(poses)) add(p); // badge stills
   return [...set].sort((a, b) => Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')));
 }
 

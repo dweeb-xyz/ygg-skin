@@ -23,8 +23,13 @@ def safe_path(p) -> bool:
 
 def pack_paths(manifest: dict) -> list:
     s = {"skin.json"}
-    cand = list((manifest.get("slots") or {}).values()) + list((manifest.get("themes") or {}).values())
+    cand = []
+    for v in (manifest.get("slots") or {}).values():
+        cand.append(v if isinstance(v, str) else (v or {}).get("stage"))  # a slot is a path, or (main) {stage, recede}
+    cand += list((manifest.get("themes") or {}).values())
     cand += [manifest.get("words"), manifest.get("preview")]
+    for poses in (manifest.get("badge") or {}).values():  # badge stills: look -> pose -> path
+        cand += list(poses.values())
     for p in cand:
         if p is None:
             continue

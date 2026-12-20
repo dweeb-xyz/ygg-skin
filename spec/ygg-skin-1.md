@@ -1,6 +1,6 @@
 # ygg-skin/1 — the skin contract
 
-Status: 1.0.0-draft, 2026-12-20. This file is the truth for the app host, the kit and every skin pack.
+Status: 1.0.0-draft (rev 2: stage-less skins, themes, slots main/badge, state rule, mood/perf messages), 2026-12-20. This file is the truth for the app host, the kit and every skin pack.
 Where a schema in `schema/` and this text disagree, fix one of them in the same commit.
 
 ## 0. The rule
@@ -27,17 +27,24 @@ frame does not block it; the kit fails a stage whose source names `RTCPeerConnec
 ## 2. The pack (one git repo per skin)
 
 ```
-skin.json           the manifest (schema/skin.schema.json)
-RECIPE.md           how this skin is built and changed (for an agent)
-preview.webp        ≤ 200 KB, 3:2, what the picker shows
-stage/presence.html the presence slot (required)
-stage/home.html     the home slot (optional)
-themes/<look>.json  --oz-* values only, one per look (optional)
-words.json          the skin's words for app strings (optional)
-conformance.json    the last kit result (written by `kit/check`)
+skin.json             the manifest (schema/skin.schema.json)
+RECIPE.md             how this skin is built and changed (for an agent)
+preview.webp          ≤ 200 KB, 3:2, what the picker shows
+stage/presence.html   the presence slot (optional: a skin may have no stage at all)
+stage/main.live.html  the main slot — a full page behind MAIN's session page (optional, §5)
+stage/home.html       the home slot (optional)
+badge/<look>-<pose>.webp  round stills for the badge slot of a live skin (optional, §5)
+themes/<theme>.json   { "name", "vars": { "--oz-*": … } }, one per theme (optional, §6)
+words.json            the skin's words for app strings (optional)
+conformance.json      the last kit result (written by `kit/check`)
 ```
 Anything else in the repo (build sources, scripts, tests) is allowed but is **not part of the pack**:
-only the files listed in `skin.json` (`slots`, `themes`, `words`, `preview`) plus `skin.json` itself are.
+only the files listed in `skin.json` (`slots`, `themes`, `words`, `preview`, `badge`) plus `skin.json` itself
+are. (`RECIPE.md` and `conformance.json` are not part of the pack hash: the conformance file records the hash.)
+
+A skin with **no stage** is valid (`"slots": {}`, no looks, no poses): it brings themes and words only. Today's
+look of the app is such a skin, `yggdrasil` (the app ships it built in). The kit runs its static checks, themes
+and words, and no run checks.
 
 ### 2.1 skin.json
 ```json
@@ -47,23 +54,33 @@ only the files listed in `skin.json` (`slots`, `themes`, `words`, `preview`) plu
   "version": "1.0.0",                 // semver of the skin
   "interface": ">=1.0 <2",            // the ygg-skin versions it speaks
   "kind": "drawn",                    // "drawn" | "live"
-  "slots": { "presence": "stage/presence.html", "home": "stage/home.html" },
-  "looks": [ { "id": "mochi", "name": "Mochi" }, { "id": "deep", "name": "Deep" } ],
-  "themes": { "mochi": "themes/mochi.json", "deep": "themes/deep.json" },
+  "slots": { "presence": "stage/presence.html", "home": "stage/home.html",
+             "main": { "stage": "stage/main.live.html", "recede": true } },   // all optional; main: a path, or {stage, recede}
+  "looks": [ { "id": "mochi", "name": "Mochi" }, { "id": "deep", "name": "Deep" } ],   // may be empty (no stage)
+  "themes": { "dusk": "themes/dusk.json", "dawn": "themes/dawn.json" },   // theme id -> file; independent of looks
+  "defaultTheme": "dusk",             // optional: a key of themes
   "words": "words.json",
   "voice": { "mochi": { "voice": "af_heart", "speed": 1.05 }, "deep": { "voice": "am_onyx", "speed": 0.95 } },
+  "badge": { "mochi": { "idle": "badge/mochi-idle.webp", "working": "badge/mochi-working.webp" } },   // live skins, §5
   "preview": "preview.webp",
   "channels": ["state", "voice", "levels", "mood", "counts"],   // what it reads; "text" allowed for drawn only
   "poses": ["idle","working","delegating","done","error","needs","in","out","speaking","listening"]
 }
 ```
-- `looks`: at least one. The first is the default. A look is picked per root like a theme.
+- `looks`: the faces of the stage — at least one when the skin has a stage, none otherwise. The first is the default.
+  The look worn is chosen per root. A **theme** is a different thing: a palette for the app (§6), chosen per root too,
+  and not tied to a look.
+- `slots`: `presence`, `home`, `main` — each an HTML stage file (`main` may be `{ "stage": path, "recede": true }`,
+  §5). `{}` = no stage.
 - `voice`: optional, per look: the speech door voice id and speed the app asks for while this look is worn.
 - `poses`: the poses the stage draws distinctly. A pose not listed is drawn as its fallback (§3.2).
 
 ### 2.2 Pack hash
 `sha256` of a pack = sha256 over the UTF-8 text made of one line per pack file, sorted by path:
-`<path>\t<sha256 hex of the file bytes>\n` (paths relative to the repo root, `/` separators).
+`<path>\t<sha256 hex of the file bytes>\n` (paths relative to the repo root, `/` separators). The pack files are
+`skin.json` plus every file `skin.json` names: the stage of each slot (the `stage` of an object-form slot), each
+theme file, `words`, `preview` and each `badge` still — a file named twice is hashed once. Order is bytewise on the
+UTF-8 path (`-` sorts before `/`, uppercase before lowercase).
 This is the only id the host stores and serves a pack by. Tools: `kit/pack-hash` (node) and the host's
 own implementation must agree on `kit/fixtures/hash-vectors.json`.
 
@@ -158,8 +175,12 @@ app looks as it does without a skin.
 - `home`: optional; the list area's decoration. Not used by the host in 1.0.
 
 ## 6. Themes and words
-- `themes/<look>.json`: `{ "--oz-bg": "#…", … }` — only custom properties whose names start with `--oz-`,
-  values are colours or lengths, no `url(`. The host applies them like a world theme while the look is worn.
+- `themes/<theme>.json`: `{ "name": "Dusk", "vars": { "--oz-bg": "#…", … } }` — `vars` holds only custom properties
+  whose names start with `--oz-`, values are colours or lengths, no `url(`; nothing else is allowed at the top
+  (the earlier flat form `{ "--oz-bg": … }` is still read, deprecated). `skin.json` `themes` maps a theme id to its
+  file, `defaultTheme` names the one worn when none is chosen. The host applies the chosen theme like a world theme
+  (a world *is* a theme: the old per-root `theme` field means `skin {id:"yggdrasil", theme:<world>}`). A theme is
+  chosen per root, independently of the look.
 - `words.json`: `{ "<app string key>": "<the skin's word>" }`. Keys the host does not know are ignored.
   The host's key list is `kit/words-keys.json`.
 
@@ -178,8 +199,13 @@ roots are given the hash and get the bytes from home.
 - `GET /skins` → installed packs `[{ id, sha256, kind, name, looks, version }]`
 - `POST /skins/install` `{ line }` → installs a registry line (home only)
 - `GET /skin/<sha256>/<path>` → a pack file (only pack files; `Content-Type` by extension)
-- `PUT /root/skin` `{ id, sha256, look }` / `PUT /roots/<name>/skin` → the choice per root, reported in the
-  root's snapshot as `skin: { id, sha256, look }, skin_rev` (like `theme`, `theme_rev`); `{ id: null }` = no skin.
+- `PUT /root/skin` `{ id, sha256?, look?, theme? }` / `PUT /roots/<name>/skin` → the choice per root, reported in the
+  root's snapshot as `skin: { id, sha256, look, theme }, skin_rev` (like `theme`, `theme_rev`); `look` = a look id or
+  null (no stage / default), `theme` = a key of the skin's `themes` or null (its `defaultTheme`); `{ id: null }` =
+  no skin. For the built-in skin (`yggdrasil`) `sha256` may be omitted: the app and brain know the pinned hash.
+  Every root wears `yggdrasil` until another skin is chosen; `PUT /root/theme <w>` is `PUT /root/skin
+  { id: "yggdrasil", theme: <w> }` (both stay in sync); choosing another skin keeps the world stored — it is the
+  fallback when a stage fails.
 - App: `GET /api/skin/<sha256>/<path>` serves a pack file with the CSP of its kind (§1).
 - `GET /skins/registry` → `{ lines }` (optional): the registry's lines, read by the brain from the registry
   repo (never by the phone) — the look page offers them as one-tap installs; without it the page only takes a

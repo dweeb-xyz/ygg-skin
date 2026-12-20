@@ -1,0 +1,7 @@
+{
+ "base": "stageless",
+ "expect": [
+  "themes["
+ ],
+ "why": "a theme file with a key besides name and vars"
+}

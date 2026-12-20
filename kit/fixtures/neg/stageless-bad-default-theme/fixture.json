@@ -1,0 +1,7 @@
+{
+ "base": "stageless",
+ "expect": [
+  "manifest.looks"
+ ],
+ "why": "defaultTheme names a theme the skin does not have"
+}

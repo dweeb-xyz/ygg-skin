@@ -124,6 +124,71 @@
    ],
    "text": "Stage/Home.html\tb633a587c652d02386c4f16f8c6f6aab7352d97f16367c3c40576214372dd628\na-preview.webp\t039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81\nskin.json\ta6c8638515075427440946312c46896fb4e8abd8d730d0731c55c85fd8851fb4\nstage/presence.live.html\t3f3c7c9d30e711aa5530d673c60f47c8016ea08bec71ef7ba41300e3d834a87a\n",
    "sha256": "c6dc2360c21a29830fbb5fd10382b20da72c278a2477dd67263e9aac715ef620"
+  },
+  {
+   "name": "live skin claiming main (object form {stage, recede}) with badge stills (look -> pose -> path); a still listed twice is hashed once",
+   "files": {
+    "skin.json": {
+     "text": "{\n  \"id\": \"vec\",\n  \"name\": \"Vec\",\n  \"version\": \"1.0.0\",\n  \"interface\": \">=1.0 <2\",\n  \"kind\": \"live\",\n  \"slots\": {\n    \"presence\": \"stage/presence.live.html\",\n    \"main\": {\n      \"stage\": \"stage/main.live.html\",\n      \"recede\": true\n    }\n  },\n  \"looks\": [\n    {\n      \"id\": \"one\",\n      \"name\": \"One\"\n    }\n  ],\n  \"preview\": \"preview.webp\",\n  \"channels\": [\n    \"state\"\n  ],\n  \"poses\": [\n    \"idle\"\n  ],\n  \"badge\": {\n    \"one\": {\n      \"idle\": \"badge/one-idle.webp\",\n      \"working\": \"badge/one-working.webp\",\n      \"error\": \"badge/one-idle.webp\"\n    }\n  }\n}\n"
+    },
+    "stage/presence.live.html": {
+     "text": "<html><script>presence</script></html>"
+    },
+    "stage/main.live.html": {
+     "text": "<html><script>main</script></html>"
+    },
+    "badge/one-idle.webp": {
+     "b64": "CQkJ"
+    },
+    "badge/one-working.webp": {
+     "b64": "CAg="
+    },
+    "preview.webp": {
+     "b64": "Bw=="
+    },
+    "badge/unlisted.webp": {
+     "b64": "Bg=="
+    }
+   },
+   "pack": [
+    "badge/one-idle.webp",
+    "badge/one-working.webp",
+    "preview.webp",
+    "skin.json",
+    "stage/main.live.html",
+    "stage/presence.live.html"
+   ],
+   "text": "badge/one-idle.webp\te740a6faf2db65f5853148d75d9a335d7c4b94ab106fe5f237bc34fdcfc74584\nbadge/one-working.webp\t0b57459772db2f3f6986a135824545af8690c536a865454c3c664767dc2b73f0\npreview.webp\tca358758f6d27e6cf45272937977a748fd88391db679ceda7dc7bf1f005ee879\nskin.json\tb434d2fdae9c23633b538b453547a1715263c17562455fbd33390164510263b4\nstage/main.live.html\t8f753643fb83816e51cfa7fdaf60405db9a7adf9826cdc9ec3af4cf0a82f14ad\nstage/presence.live.html\t9c447238efa8a4a5a7000be315629f94de15fcb698740d35637ff97ec17229bb\n",
+   "sha256": "0aeb2516d2c228c22ff8a24ff80d3b8196acd02d40da1eb579064dccd42666d4"
+  },
+  {
+   "name": "stage-less skin (slots {}): themes as {name, vars}, words, preview, defaultTheme (not a file)",
+   "files": {
+    "skin.json": {
+     "text": "{\n  \"id\": \"vec\",\n  \"name\": \"Vec\",\n  \"version\": \"1.0.0\",\n  \"interface\": \">=1.0 <2\",\n  \"kind\": \"drawn\",\n  \"slots\": {},\n  \"looks\": [],\n  \"preview\": \"preview.webp\",\n  \"channels\": [],\n  \"poses\": [],\n  \"themes\": {\n    \"dusk\": \"themes/dusk.json\",\n    \"dawn\": \"themes/dawn.json\"\n  },\n  \"defaultTheme\": \"dusk\",\n  \"words\": \"words.json\"\n}\n"
+    },
+    "themes/dusk.json": {
+     "text": "{\n  \"name\": \"Dusk\",\n  \"vars\": {\n    \"--oz-bg\": \"#10131a\"\n  }\n}\n"
+    },
+    "themes/dawn.json": {
+     "text": "{\n  \"name\": \"Dawn\",\n  \"vars\": {\n    \"--oz-bg\": \"#fdf5ea\"\n  }\n}\n"
+    },
+    "words.json": {
+     "text": "{\n  \"working\": \"working…\"\n}\n"
+    },
+    "preview.webp": {
+     "b64": "BQU="
+    }
+   },
+   "pack": [
+    "preview.webp",
+    "skin.json",
+    "themes/dawn.json",
+    "themes/dusk.json",
+    "words.json"
+   ],
+   "text": "preview.webp\t4a35ad75f928b2364bae7003666ba0abff28135cb574fb49eeed9e68a1c418e6\nskin.json\t241b8f50c74e76a5ef271ff2f96254d240c536453b8db903a337b2735186047b\nthemes/dawn.json\tf32321b06d79f453c513c2e226ffa4c2aca37e99326048035fc41acffcf0a60d\nthemes/dusk.json\t4236caac0c3db7cd0a6605d107001b2a305271535349107bbb405763caa6d967\nwords.json\td9f1dc17d6fdecda00eb5d0ac781b1a9c403cc5b7bf2495f8c45aff490a64089\n",
+   "sha256": "8874a4a1ccc03e7f174cb0947045317bc2fe0c440aae7f061cc3352ee09996b9"
   }
  ]
 }
