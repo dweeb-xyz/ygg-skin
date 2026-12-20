@@ -1,0 +1,15 @@
+{
+ "base": "template",
+ "patch": {
+  "stage/presence.html": [
+   [
+    "[data-slot=\"badge\"] .sat, [data-slot=\"badge\"] .mouth { display: none; }",
+    "[data-slot=\"badge\"] svg { display: none; }"
+   ]
+  ]
+ },
+ "expect": [
+  "run.badge"
+ ],
+ "why": "at badge size (data-slot=\"badge\") the stage draws nothing"
+}

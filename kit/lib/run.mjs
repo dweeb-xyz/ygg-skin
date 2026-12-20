@@ -10,6 +10,7 @@ export const SIZES = {
   presence: [{ w: 360, h: 172 }, { w: 412, h: 260 }],
   home: [{ w: 360, h: 172 }],
   main: [{ w: 360, h: 640 }, { w: 412, h: 915 }],
+  badge: [{ w: 56, h: 56 }], // a drawn skin's presence stage again, at badge size (data-slot="badge")
 };
 /** two screenshots differ when more than MIN_DIFF of the frame's pixels change, or more than MIN_GRID of its 24x14 grid
  *  cells change — each beyond twice what the stage changes by itself between two idle shots (an animated stage has noise) */
@@ -91,9 +92,9 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
     const show = (d) => `${pct(d.px)} px / ${pct(d.grid)} grid`;
     const wait = (ms) => page.waitForTimeout(ms);
     const srcOf = (slot) => `/api/skin/${sha256}/${slotFiles[slot]}`;
-    const begin = async (slot, size, motion = 'full') => {
+    const begin = async (slot, size, motion = 'full', told = slot) => {
       clip = null;
-      return page.evaluate(([k, src, w, h, o]) => window.kit.begin(k, src, w, h, o), [kind, srcOf(slot), size.w, size.h, { slot, motion, factor }]);
+      return page.evaluate(([k, src, w, h, o]) => window.kit.begin(k, src, w, h, o), [kind, srcOf(slot), size.w, size.h, { slot: told, motion, factor }]);
     };
 
     const idleShots = {}; // look → shot at the first presence size
@@ -214,6 +215,32 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
             const lw = await page.evaluate((a) => window.kit.lower(a), await shotOf());
             R(`run.main.framing[${tag}]`, lw.mean <= MAIN_LOWER.mean && lw.sd <= MAIN_LOWER.sd, `lower half: mean luminance ${lw.mean.toFixed(2)} (max ${MAIN_LOWER.mean}), spread ${lw.sd.toFixed(2)} (max ${MAIN_LOWER.sd})`);
           }
+        }
+      }
+
+      // badge size (drawn skins): the presence stage again at 56×56 with data-slot="badge" — it must still show the state
+      if (kind === 'drawn' && slotFiles.presence) {
+        const size = SIZES.badge[0];
+        phase = `badge ${look}`;
+        const r = await begin('presence', size, 'full', 'badge');
+        if (!r.ok) R(`run.badge[${look}]`, false, r.why);
+        else {
+          const showB = (pose) => page.evaluate(([p, l]) => window.kit.show(p, { look: l }), [pose, look]);
+          await showB('idle');
+          await wait(settle);
+          const i1 = await shotOf();
+          await wait(Math.max(200, settle / 2));
+          const nB = await diff(i1, await shotOf());
+          const seenB = [];
+          const flat = [];
+          for (const pose of ['working', 'error']) {
+            await showB(pose);
+            await wait(settle);
+            const d = await diff(i1, await shotOf());
+            seenB.push(`${pose} ${show(d)}`);
+            if (!bigger(d, nB)) flat.push(pose);
+          }
+          R(`run.badge[${look}]`, flat.length === 0, flat.length ? `at 56×56 (data-slot="badge") ${flat.join(' and ')} look like idle — ${seenB.join(' · ')}` : `56×56 shows the state: ${seenB.join(' · ')}`);
         }
       }
 

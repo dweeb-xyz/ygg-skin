@@ -83,18 +83,24 @@ try {
 }
 const sha = createHash('sha256').update(text).digest('hex');
 
-// gaps against contract §3.1
+// gaps against contract §3.1 / §4.2 (rev 2: needs is an overlay, kbd, since/needs/kbd in the live snap)
 const gaps = [];
 const snap = byName.Snapshot?.body || '';
 if (!byName.Snapshot) gaps.push('Snapshot is not exported');
 else {
   if (!/\blook\s*:\s*string/.test(snap)) gaps.push('Snapshot.look (§3.1: the look worn) is missing');
+  if (!/\bneeds\s*:\s*boolean/.test(snap)) gaps.push('Snapshot.needs: boolean (§3.1/§3.2: the needs-you overlay) is missing');
+  if (!/\bkbd\s*:\s*boolean/.test(snap)) gaps.push('Snapshot.kbd: boolean (§3.1: keyboard open) is missing');
   if (!/\btitle\s*\?\s*:\s*string/.test(snap)) gaps.push('Snapshot.text.title (§3.1) is missing');
 }
 for (const need of ['State', 'Pose', 'LiveSnap', 'LiveLevels'])
   if (!byName[need]) gaps.push(`${need} is not exported`);
+if (byName.State && /'needs'/.test(byName.State.body)) gaps.push("State still has 'needs' (§3.2: needs is an overlay, not a state)");
 const live = byName.LiveSnap?.body || '';
-if (byName.LiveSnap && !/\blook\s*:\s*string/.test(live)) gaps.push('LiveSnap.look (§4.2: snap carries look) is missing');
+if (byName.LiveSnap) {
+  if (!/\blook\s*:\s*string/.test(live)) gaps.push('LiveSnap.look (§4.2) is missing');
+  for (const f of ['since', 'needs', 'kbd']) if (!new RegExp('\\b' + f + '\\s*:').test(live)) gaps.push(`LiveSnap.${f} (§4.2) is missing`);
+}
 const supplements = [];
 if (!byName.Emo)
   supplements.push(
