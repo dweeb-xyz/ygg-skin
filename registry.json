@@ -20,9 +20,9 @@
   {
     "id": "vanta",
     "repo": "dweeb-xyz/skin-vanta",
-    "commit": "33fbb852c9b29686e1f07fefce2809c3cdf7fc65",
-    "sha256": "1d50fb45492fa1355ad11af0f30c145c0da936cb27ab2bf415fdbe4997b8bfcd",
-    "version": "1.1.1",
+    "commit": "cf32af8557823fcd55ad989d13d581b83f087e20",
+    "sha256": "e70ac49b7c71d3ddeb153516272e9d9bd91da0394fbbd3bf39b1444ddfcd8e5f",
+    "version": "1.2.0",
     "kind": "live",
     "interface": ">=1.0 <2"
   }
