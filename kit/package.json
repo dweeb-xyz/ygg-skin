@@ -1,0 +1,1 @@
+{ "name": "ygg-skin-kit", "version": "1.0.0", "private": true, "type": "module", "description": "ygg-skin/1 check kit — no dependencies (playwright is resolved from the environment, see README.md)" }
