@@ -16,5 +16,14 @@
     "version": "1.0.0",
     "kind": "plain",
     "interface": ">=1.0 <2"
+  },
+  {
+    "id": "vanta",
+    "repo": "dweeb-xyz/skin-vanta",
+    "commit": "517471a641f2c08ecc1102113b7e8b8c02a40141",
+    "sha256": "e7f03fef953bb87e7a03b5251b02c06779bb1e7237f62f6c8dc418799be4e378",
+    "version": "1.0.0",
+    "kind": "live",
+    "interface": ">=1.0 <2"
   }
 ]
