@@ -138,6 +138,10 @@ A live stage file is the stage, not a demo page: no UI chrome, no own audio, no 
 Elements with `data-ygg-text="caption"`, `"title"` or `"asks"` get their `textContent` set by the host.
 Nothing is ever parsed as HTML.
 
+What each element gets (host rule, 1.0): `title` — the page's name ("MAIN"); `caption` — the sentence being
+said right now, on the audio clock (empty when nothing is said); `asks` — the cards asking the owner, one per
+line (joined with `\n`, at most 5, each cut at 140 characters; style the element `white-space: pre-line`).
+
 ### 4.5 Readiness and fallback (host)
 The bytes get 15 s; then a drawn stage is ready at `load` (if `data-kind="drawn"` is present) and a live
 stage must say `ready` within 3 s after `load`. Otherwise, or on any error, the slot shows nothing and the
@@ -145,7 +149,12 @@ app looks as it does without a skin.
 
 ## 5. Slots
 - `presence`: MAIN's figure, above the chat on MAIN's session page (height 172 px at 360 px width) and in the
-  hands-free dock (same file, smaller frame; the stage must scale to its frame).
+  hands-free dock (same file, smaller frame; the stage must scale to its frame). **Host rule (decided by the
+  app host, 1.0):** one frame at a time. While hands-free is on, the presence moves into the dock — the
+  strip's whole area, the full width × 96 px, behind the mic bars (the bars stay mounted, they feed the mic
+  level, and are hidden only behind a stage that is ready) — and the slot above the chat is not shown; leaving
+  hands-free puts it back (the stage loads again from the cache). The strip's tap (send what you said) stays
+  the app's: the frame has `pointer-events:none`. A dock stage that fails leaves the bars as they were.
 - `home`: optional; the list area's decoration. Not used by the host in 1.0.
 
 ## 6. Themes and words
@@ -172,6 +181,18 @@ roots are given the hash and get the bytes from home.
 - `PUT /root/skin` `{ id, sha256, look }` / `PUT /roots/<name>/skin` → the choice per root, reported in the
   root's snapshot as `skin: { id, sha256, look }, skin_rev` (like `theme`, `theme_rev`); `{ id: null }` = no skin.
 - App: `GET /api/skin/<sha256>/<path>` serves a pack file with the CSP of its kind (§1).
+- `GET /skins/registry` → `{ lines }` (optional): the registry's lines, read by the brain from the registry
+  repo (never by the phone) — the look page offers them as one-tap installs; without it the page only takes a
+  pasted line.
+- `GET /root` carries `skin`, `skin_rev`, `caps` and `counts` (`{ main, subs, needs }`: where a page that opens
+  now starts); the same fields ride each joined root in `roots[]`.
+
+### 7.2 Run lines (host side, informative)
+A brain whose `caps` say so tells the page what it did not know before by saying a line on its `/event` bus:
+`{"type":"run.line","properties":{"sid":"ses_…","line":"…"}}` (the key is `sid`, never `sessionID`). The app
+writes `data: <line>` into the `/api/run-events?slug=…` stream of that session. Lines (a page ignores any it
+does not know): `tree|{"subs":N,"needs":N}` (to MAIN), `file|in|<name>`, `file|out|<name>`, `error|<why>`. A
+page that finds no `caps` keeps polling the home's tree and artifacts every 3 s, as before.
 
 ## 8. The kit (`kit/`)
 ### 8.1 Static checks
