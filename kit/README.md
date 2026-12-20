@@ -42,10 +42,17 @@ How the run checks work: a local server on the first free port of 4350–4359 se
 `/api/skin/<pack hash>/<path>` with exactly the §1 headers (drawn CSP; live: the sealed CSP with the sha256 of every inline
 `<script>` body, computed like the app's `lib/live-artifact.ts` `sealedCsp`, plus its Permissions-Policy). The host page builds
 `<iframe sandbox="allow-same-origin">` (drawn) or `sandbox="allow-scripts"` (live) at 360×172 and 412×260 and feeds it with
-`feeder/feed.js`. Poses are compared by pixel diff of the frame's screenshot (CSS animations/transitions finished or
-cancelled): a pose "differs from idle" when more than 0.2 % of pixels change, beyond twice the stage's own idle noise (a live
-stage animates, so noise is measured). Levels are 0 for the pose comparisons (a pose must be distinct by itself). The network
-count is every request from the stage frame except its own document; the console count is `console.error` + uncaught errors.
+`feeder/feed.js`. Poses are compared on screenshots of the frame (CSS animations/transitions finished or cancelled) with two
+measures: `px` = share of pixels whose colour changes by more than 10, `grid` = share of the 24×14 grid cells whose mean
+colour changes by more than 6. A pose "differs from idle" when it changes more than 0.2 % of the pixels or more than 3 % of the
+cells, **and** more than twice what the stage changes by itself between idle shots (it takes three; an animated stage — hair,
+breathing, WebGL — has noise; a still drawn stage has none). The coarse grid is what lets a pose show over an animated
+stage's own movement. Levels are 0 for the pose comparisons (a pose must be distinct by itself). `run.mouth` (speaking,
+mouth 0 vs 1) uses the same test; on a stage that moves by itself more than a mouth does, the screenshots cannot decide, so
+the check is reported as `skip` (pass, `skipped:true` in conformance.json) — look at the mouth. The network
+count is every request from the stage frame except its own document, plus every Content-Security-Policy refusal of a
+connection/image/font/media (a sealed frame refuses before a request exists); the console count is `console.error` +
+uncaught errors.
 
 Static rules worth knowing: "references" are `href`/`src`/`xlink:href`/… attributes and CSS `url()`; the only targets a drawn
 stage may use are `data:` and `#id` (live: also `blob:`). The W3C namespace strings in `xmlns="http://www.w3.org/2000/svg"` are

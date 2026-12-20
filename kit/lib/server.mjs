@@ -43,14 +43,22 @@ window.kit = {
     return run.ready.then(async (r) => (r.ok ? await run.done : { ok: false, errors: [r.why], steps: 0 }));
   },
   stop() { run && run.stop(); },
-  // fraction of pixels (0..1) whose colour differs by more than 10 in some channel
+  // two measures of how much two screenshots differ (both 0..1):
+  //   px   = fraction of pixels whose colour differs by more than 10 in some channel (exact: right for a still stage)
+  //   grid = fraction of the 24x14 grid cells whose mean colour differs by more than 6 (coarse: it ignores the small
+  //          motion of an animated stage, so a pose still shows over the stage's own idle movement)
   async diff(a, b) {
     const load = async (x) => { const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + x)).blob()); const c = new OffscreenCanvas(bm.width, bm.height); const g = c.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
     const A = await load(a), B = await load(b);
-    if (A.width !== B.width || A.height !== B.height) return 1;
-    let n = 0; const d = A.data, e = B.data;
+    if (A.width !== B.width || A.height !== B.height) return { px: 1, grid: 1 };
+    const W = A.width, H = A.height, d = A.data, e = B.data;
+    let n = 0;
     for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - e[i]) > 10 || Math.abs(d[i + 1] - e[i + 1]) > 10 || Math.abs(d[i + 2] - e[i + 2]) > 10 || Math.abs(d[i + 3] - e[i + 3]) > 10) n++;
-    return n / (A.width * A.height);
+    const GX = 24, GY = 14, sa = new Float64Array(GX * GY * 4), sb = new Float64Array(GX * GY * 4), cnt = new Float64Array(GX * GY);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = Math.floor(y * GY / H) * GX + Math.floor(x * GX / W), i = (y * W + x) * 4; cnt[k]++; for (let c = 0; c < 4; c++) { sa[k * 4 + c] += d[i + c]; sb[k * 4 + c] += e[i + c]; } }
+    let cells = 0;
+    for (let k = 0; k < GX * GY; k++) for (let c = 0; c < 4; c++) if (Math.abs(sa[k * 4 + c] - sb[k * 4 + c]) / cnt[k] > 6) { cells++; break; }
+    return { px: n / (W * H), grid: cells / (GX * GY) };
   },
 };
 window.kitReady = true;

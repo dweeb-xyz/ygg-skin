@@ -1,12 +1,12 @@
 // A small JSON Schema (2020-12 subset) validator, enough for schema/*.schema.json — so the kit has no dependencies.
 // Supported: $ref (local "#/…"), type, enum, const, pattern, required, properties, additionalProperties,
 // propertyNames, items, minItems, maxItems, uniqueItems, minLength, maxLength, minimum, maximum, oneOf, anyOf,
-// allOf, if/then/else, not. Unknown keywords are ignored. validate(schema, data) → string[] (empty = valid).
+// allOf, if/then/else, not. Unknown keywords are ignored. validate(schema, data[, '#/$defs/x']) → string[] (empty = valid).
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
 const isType = (v, t) => (t === 'number' ? typeof v === 'number' : t === 'integer' ? Number.isInteger(v) : typeOf(v) === t || (t === 'object' && typeOf(v) === 'object'));
 const deepEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function validate(rootSchema, data) {
+export function validate(rootSchema, data, at = null) {
   const errs = [];
   const resolve = (ref) => {
     if (!ref.startsWith('#')) throw new Error('only local $ref: ' + ref);
@@ -65,6 +65,6 @@ export function validate(rootSchema, data) {
     check(s, v, '', o);
     return o.length === 0;
   };
-  check(rootSchema, data, '$', errs);
+  check(at ? { $ref: at } : rootSchema, data, '$', errs);
   return errs;
 }

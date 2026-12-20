@@ -32,7 +32,7 @@ const t0 = Date.now();
 const rows = [];
 const say = (r) => {
   rows.push(r);
-  if (!flag('--json')) console.log(`${r.pass ? 'ok  ' : 'FAIL'} ${r.name}${r.detail ? '  — ' + r.detail : ''}`);
+  if (!flag('--json')) console.log(`${r.skipped ? 'skip' : r.pass ? 'ok  ' : 'FAIL'} ${r.name}${r.detail ? '  — ' + r.detail : ''}`);
 };
 
 for (const r of staticChecks(dir)) say(r);
