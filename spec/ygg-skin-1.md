@@ -88,17 +88,19 @@ own implementation must agree on `kit/fixtures/hash-vectors.json`.
 
 ### 3.1 Types (the host's `lib/skin/snapshot.ts` is the source; `types/ygg-skin.d.ts` is generated from it)
 ```ts
-type State = 'idle' | 'working' | 'delegating' | 'done' | 'error' | 'needs' | 'in' | 'out';
-type Pose  = State | 'speaking' | 'listening';
+type State = 'idle' | 'working' | 'delegating' | 'done' | 'error' | 'in' | 'out';   // the work state (§3.2)
+type Pose  = State | 'speaking' | 'listening';                                        // the voice on top of it
 type Snapshot = {
   v: 1;
-  look: string;                                   // the look worn
-  state: { main: State; pose: Pose; since: number };
+  look: string;                                   // the look worn ('' for a skin with no looks)
+  state: { main: State; pose: Pose; since: number };   // since = ms timestamp of the last change of main
+  needs: boolean;                                 // the "needs you" overlay is ON (§3.2) — not a state
+  kbd: boolean;                                   // the on-screen keyboard is open (visualViewport < layout height)
   voice: { link: 'off'|'connecting'|'ready'; mode: string; turnOpen: boolean; holding: boolean;
            tone: 'idle'|'heard'|'working'|'speaking'|'drop'; badge: string;
            speech: 'idle'|'loading'|'playing'|'paused'; speaking: boolean; listening: boolean };
   mood: { emo: Emo | null; stance: 'sarcastic' | 'deadpan' | null };
-  counts: { subs: number; needs: number };
+  counts: { subs: number; needs: number };       // counts.needs = cards waiting (also while the overlay waits)
   caps: { delegating: boolean; error: boolean; fileIn: boolean; fileOut: boolean; levels: boolean; mood: boolean };
   text?: { caption?: string; asks?: string[]; title?: string };   // drawn skins only
 };
@@ -107,13 +109,24 @@ type Emo = 'calm'|'curious'|'focused'|'determined'|'frustrated'|'proud'|'happy';
 type Levels = { mouth: number; mic: number };
 ```
 
-### 3.2 The state rule (host side, normative)
-One work state with holds: `error` (held 4 s after it clears) > `needs` > `in` (2.5 s) > `out` (4 s) >
-`delegating` > `working` > `done` (2 s) > `idle`. The pose puts the voice on top: `error` > `speaking` >
-`listening` > the work state. A turn that ends while sub-sessions still work is not `done` until the last
-one ends. Fallbacks for a pose a skin does not list: `delegating`→`working`, `in`/`out`→`done`,
-`needs`→`idle`, `listening`→`idle`, `speaking`→`idle` (the mouth still moves with `--v`).
-`caps`: what this root can supply. An old brain that does not pass sub-session events says
+### 3.2 The state rule (host side, normative — one rule for the app, the kit and every skin)
+**Work state**, one value: `error` > `in` (file in) > `out` (file out) > `working` > `delegating` > `done` > `idle`.
+Holds: `error` stays until the next run starts (like today's red dot — dismissing the banner does not clear it,
+a new run does); `in` 2.5 s; `out` 4 s; `done` 3.2 s, then `idle`. A turn that ends while sub-sessions still
+work is `delegating`, and is `done` only when the last one ends.
+
+**Needs you is an overlay, not a state**: `needs` is true while a card asks the owner **and** the work state is
+`idle`, `done` or `working`; it never replaces the state, and it waits (is false) during `error`, `in`, `out` and
+`delegating`. `counts.needs` is the number of waiting cards whatever the overlay does.
+
+**Pose** = the voice on top of the work state: `error` > `speaking` > `listening` > the work state.
+
+**Changes**: a stage cross-fades between states in 250 ms; with reduced motion it cuts. The host says which
+(`data-motion` on a drawn stage, `motion` in a live `hello`, §4); the stage does it.
+
+Fallbacks for a pose a skin does not list in `poses`: `delegating`→`working`, `in`/`out`→`done`,
+`listening`→`idle`, `speaking`→`idle` (the mouth still moves with `--v`); an unlisted `needs` overlay is simply
+not drawn. `caps`: what this root can supply. An old brain that does not pass sub-session events says
 `delegating:false`; a skin then never sees `delegating`.
 
 ## 4. Feeding a stage
@@ -122,34 +135,42 @@ one ends. Fallbacks for a pose a skin does not list: `delegating`→`working`, `
 | attribute / variable | values |
 |---|---|
 | `data-kind="drawn"` | written by the **skin** (the host refuses a drawn stage without it) |
+| `data-slot` | the slot this frame fills: `presence` · `dock` · `badge` · `main` (a stage may simplify itself, e.g. a ring at badge size) |
 | `data-look` | the look id |
 | `data-pose` | the pose (§3.1) |
-| `data-state` | the work state |
+| `data-state` | the work state (`state.main`) |
+| `data-needs` | `1` while the needs overlay is on, else absent |
 | `data-emo` | the feeling while `speaking`, else absent |
 | `data-stance` | `sarcastic` / `deadpan` while speaking, else absent |
 | `data-link` | `off` / `connecting` / `ready` |
+| `data-kbd` | `1` while the on-screen keyboard is open, else absent |
+| `data-motion` | `reduce` / `full`, always present (§3.2) |
 | `--v` | mouth level 0..1, every frame (`<number>`, register it with `@property … inherits:true`) |
 | `--m` | mic level 0..1, every frame |
 | `--subs`, `--needs` | counts (integers) |
 
 The host writes nothing else into a drawn document except §4.4 text. Selectors such as
-`[data-pose=working] .eyes{…}` are the intended way to draw states.
+`[data-pose=working] .eyes{…}` and `[data-needs] .mark{…}` are the intended way to draw states.
 
 ### 4.2 Live: messages
 Host → stage (`frame.contentWindow.postMessage(msg, '*')`):
 ```js
-{ ygg: 'skin/1', kind: 'hello' }                                   // after load; the stage answers 'ready' again
-{ ygg: 'skin/1', kind: 'snap', look, state, pose,                  // on every change
+{ ygg: 'skin/1', kind: 'hello', slot, w, h, motion }   // after load (and again if `motion` changes); the stage answers 'ready'
+                                                       //   slot: 'presence'|'dock'|'main'; w,h: the frame's CSS px; motion: 'reduce'|'full'
+{ ygg: 'skin/1', kind: 'snap', look, state, since, pose, needs, kbd,   // on every change
   voice: { speaking, listening, link }, mood: { emo, stance }, counts: { subs, needs } }
-{ ygg: 'skin/1', kind: 'levels', mouth, mic }                      // up to every frame while non-zero, one zero after
+{ ygg: 'skin/1', kind: 'mood', emo, stance, weights }  // on every change of feeling; weights: { <emo>: 0..1 } for the 7 feelings
+{ ygg: 'skin/1', kind: 'levels', mouth, mic }          // at least every 40 ms while either is non-zero, one zero after
 ```
 Stage → host (`parent.postMessage(msg, '*')`): `{ ygg: 'skin/1', kind: 'ready' }` once the first frame is drawn,
-and again on each `hello`. Nothing else. The host ignores any other message. Unknown fields must be ignored by
-the stage (forward compatible). A live stage never receives text.
+and again on each `hello`; and `{ ygg: 'skin/1', kind: 'perf', fps }` once a second while it runs (the frame rate it
+measures itself — the host cannot see a sealed frame's). Nothing else. The host ignores any other message. Unknown
+fields must be ignored by the stage (forward compatible). A live stage never receives text.
 
 ### 4.3 Stage-mode
 A live stage file is the stage, not a demo page: no UI chrome, no own audio, no pointer handling
-(the frame has `pointer-events:none`), its canvas fills the frame. Frames are about 360×170 to 412×260 CSS px.
+(the frame has `pointer-events:none`), its canvas fills the frame. Frames are about 360×170 to 412×260 CSS px
+(presence, dock) or the full viewport, 360×640 to 412×915 (main).
 
 ### 4.4 Text (drawn only, channel `text`)
 Elements with `data-ygg-text="caption"`, `"title"` or `"asks"` get their `textContent` set by the host.
@@ -162,7 +183,8 @@ line (joined with `\n`, at most 5, each cut at 140 characters; style the element
 ### 4.5 Readiness and fallback (host)
 The bytes get 15 s; then a drawn stage is ready at `load` (if `data-kind="drawn"` is present) and a live
 stage must say `ready` within 3 s after `load`. Otherwise, or on any error, the slot shows nothing and the
-app looks as it does without a skin.
+app looks as it does without a skin. A `main` stage is also dropped when its `perf` says under 15 fps for 10 s,
+or when no `perf` arrives for 10 s: MAIN's page is then today's page.
 
 ## 5. Slots
 - `presence`: MAIN's figure, above the chat on MAIN's session page (height 172 px at 360 px width) and in the
@@ -173,6 +195,23 @@ app looks as it does without a skin.
   hands-free puts it back (the stage loads again from the cache). The strip's tap (send what you said) stays
   the app's: the frame has `pointer-events:none`. A dock stage that fails leaves the bars as they were.
 - `home`: optional; the list area's decoration. Not used by the host in 1.0.
+- `badge`: a round figure of at most 56 px — the home roots bar, MAIN's header when the keyboard is open, the header
+  badge and list row of other sessions (they have no stage). A **drawn** skin gets its presence stage again at badge
+  size with `data-slot="badge"` and simplifies itself (an orbit becomes a ring). A **live** skin gets no frame there:
+  its pack ships stills `badge/<look>-<pose>.webp` (square, circle-cropped by the host, ≤ 60 KB each, at least idle /
+  working / needs / error / speaking) listed in `skin.json` `badge`; a missing pose is drawn as idle, a skin without
+  `badge` shows the host's own badge.
+- `main`: a full page behind MAIN's session page — **MAIN only**; home, roots, other sessions and settings stay as they
+  are. Any skin may claim it (`slots.main`; in practice a live one). The frame is fixed, full width and 100lvh high
+  (the keyboard never resizes it; `kbd` / `data-kbd` tells the stage, only the host's scrim deepens), `pointer-events:none`,
+  never gets text. The app keeps all its UI above it (header, chat, composer, voice) under a readable scrim, and anchors
+  MAIN's message list to the bottom. Framing: a portrait stage, 360×640 to 412×915; the subject in the upper half, the
+  lower half calm and dark enough for the chat scrim (the kit checks its mean luminance). Hands-free: it stays, the dock
+  floats over it on its own opaque card. `hello` tells the stage `slot: 'main'` and its size; the stage sends `perf`.
+  While a reply is spoken, a `main` skin that declares `"recede": true` (`slots.main = { "stage": …, "recede": true }`)
+  gets the screen: the app's message list and composer fade away (caption and the minimal controls stay), and return
+  within 250 ms on a tap, the keyboard or the end of the reply (reduced motion: a cut) — a host rule; the stage only
+  follows the feeling (`mood`) and the mouth level.
 
 ## 6. Themes and words
 - `themes/<theme>.json`: `{ "name": "Dusk", "vars": { "--oz-bg": "#…", … } }` — `vars` holds only custom properties
@@ -224,22 +263,33 @@ page that finds no `caps` keeps polling the home's tree and artifacts every 3 s,
 ### 8.1 Static checks
 skin.json valid against the schema; every referenced file exists; budgets (§1); drawn stages: no `<script`,
 no `on*=` attributes, no `javascript:`, no `url(` other than `data:` or `#id`, no `<link`, no `<iframe`, no
-`http:`/`https:` references; live stage: single file, no `http:`/`https:` URLs outside comments in markup
-attributes, no `RTCPeerConnection`; `data-kind="drawn"` present on drawn stages; theme files only `--oz-*`
-keys and no `url(`; preview size.
+`http:`/`https:` references (the W3C `xmlns` namespace strings are not references); live stage: single file,
+no `http:`/`https:` URLs outside comments in markup attributes, no `RTCPeerConnection`; `data-kind="drawn"`
+present on drawn stages; theme files `{ name, vars }` with only `--oz-*` keys and no `url(`; `defaultTheme` and
+`badge` look ids exist; badge stills square webp ≤ 60 KB; preview size. A skin with no stage (`slots {}`) is
+checked statically only.
 ### 8.2 Run checks (headless Chromium, the stage framed exactly as §1)
-- ready within budget (§4.5);
+For every stage slot the manifest names (presence: 360×172 and 412×260; main: 360×640 and 412×915; home: 360×172):
+- ready within budget (§4.5), the frame told its `slot`, size and `motion` (`hello` / `data-slot`, `data-motion`);
 - 0 network requests and 0 console errors while the feeder runs;
-- every pose listed in `poses` renders differently from `idle` (screenshot hash), for every look;
+- every pose listed in `poses` renders differently from `idle` (screenshot comparison), for every look;
+- `needs`: the overlay over `idle` and over `working` renders differently from the same state without it
+  (checked when `poses` lists `needs`);
 - looks render differently from each other;
-- while `speaking`, mouth 0 vs 1 renders differently;
+- while `speaking`, mouth 0 vs 1 renders differently (when `levels` is read);
+- `motion`: a drawn stage with `data-motion="reduce"` runs no CSS transition after a state change (a cut); a live
+  stage is not checked (the check says `skip`);
+- a live stage sends `perf` about once a second and, on a `main` slot, at least 15 fps (scaled by `--slow-host`);
+- `main` framing: the lower half of the idle frame is calm and dark (mean luminance ≤ 0.45, grid contrast low);
 - the feeder story (§8.3) runs to the end without the stage throwing.
 ### 8.3 The feeder
-`kit/feeder/story.json`: the 31 s story — a timed list of snapshots and level tracks:
-idle 0–3 s · working 3–7 · delegating 7–11 · done 11–13 · in 13–15.5 · out 15.5–19.5 · error 19.5–23.5 ·
-needs 23.5–26 · listening 26–28 (mic track) · speaking 28–31 (mouth track, happy→proud). `kit/feeder/feed.js`
-plays it into a framed stage of either kind (drawn: attributes + variables; live: messages); the kit, the
-template's preview and the host's look page all use it.
+`kit/feeder/story.json`: the 31 s story — a timed list of snapshots and level tracks, following §3.2:
+idle 0–3 s · working 3–7 (needs overlay on over it from 5) · delegating 7–11 (needs waits) · done 11–14.2 (overlay on) ·
+idle 14.2–15 (overlay on) · in 15–17.5 · out 17.5–21.5 · error 21.5–24.5 (held until the next run) · working 24.5–26
+(overlay on) · listening 26–28 (mic track) · speaking 28–31 (mouth track; feelings calm → curious → proud, then proud
+with the sarcastic stance). `kit/feeder/feed.js` plays it into a framed stage of either kind (drawn: attributes +
+variables; live: messages, `hello` with slot/size/motion, `snap`, `mood`, `levels`, and it collects the stage's `perf`);
+the kit, the template's preview and the host's look page all use it.
 ### 8.4 Output
 `kit/check <pack dir>` prints one line per check and writes `conformance.json`:
 `{ interface: "1.0", kit: "<kit version>", sha256: "<pack hash>", at: "<ISO>", pass: bool, checks: [...] }`.
