@@ -1,0 +1,12 @@
+{
+  "id": "live-ok",
+  "name": "Live OK",
+  "version": "1.0.0",
+  "interface": ">=1.0 <2",
+  "kind": "live",
+  "slots": { "presence": "stage/presence.html" },
+  "looks": [{ "id": "plain", "name": "Plain" }],
+  "preview": "preview.webp",
+  "channels": ["state", "voice", "levels", "mood", "counts"],
+  "poses": ["working", "delegating", "done", "error", "needs", "in", "out", "listening", "speaking"]
+}

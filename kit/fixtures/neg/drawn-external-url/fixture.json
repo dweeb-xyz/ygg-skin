@@ -1,0 +1,10 @@
+{
+ "base": "template",
+ "expect": [
+  "drawn.no-external"
+ ],
+ "also": [
+  "drawn.no-http"
+ ],
+ "why": "an external url() in a drawn stage"
+}

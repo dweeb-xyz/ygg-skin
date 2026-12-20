@@ -41,7 +41,7 @@ export async function runChecks(dir, manifest, sha256, opts = {}) {
     args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'],
   });
   try {
-    const ctx = await browser.newContext({ viewport: { width: 520, height: 330 }, deviceScaleFactor: 1, serviceWorkers: 'block', reducedMotion: 'no-preference' });
+    const ctx = await browser.newContext({ viewport: { width: 520, height: 330 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
     const page = await ctx.newPage();
 
     // what the stage does: requests, console errors, thrown errors — attributed to the phase they happened in

@@ -1,0 +1,7 @@
+{
+ "base": "template",
+ "expect": [
+  "themes["
+ ],
+ "why": "a theme value with url("
+}

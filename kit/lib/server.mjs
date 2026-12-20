@@ -39,7 +39,7 @@ window.kit = {
     F.setLevels(frame, this.kind, o.mouth || 0, o.mic || 0);
   },
   play(look, speed) {
-    run = F.feed(frame, this.kind, story, { speed, look, factor: this.factor });
+    run = F.feed(frame, this.kind, story, { speed, look, factor: this.factor, loaded: true });
     return run.ready.then(async (r) => (r.ok ? await run.done : { ok: false, errors: [r.why], steps: 0 }));
   },
   stop() { run && run.stop(); },

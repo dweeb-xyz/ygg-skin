@@ -1,0 +1,7 @@
+{
+ "base": "template",
+ "expect": [
+  "run.poses"
+ ],
+ "why": "a drawn stage whose poses all look the same"
+}

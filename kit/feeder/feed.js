@@ -98,7 +98,9 @@ export function applySnap(frame, kind, s) {
 }
 
 /** wait until the stage is ready (§4.5). drawn: at `load`, and it must say data-kind="drawn". live: its `ready` message
- *  within READY_MS (× opts.factor) after `load`. Resolves { ok, ms, why? }; ms counts from `load`. */
+ *  within READY_MS (× opts.factor) after `load`. Resolves { ok, ms, why? }; ms counts from `load`.
+ *  Call it before the frame's src is set; for a frame that has already loaded pass { loaded: true } (a live frame's
+ *  document cannot be inspected, so the feeder cannot tell by itself). */
 export function waitReady(frame, kind, opts = {}) {
   const budget = READY_MS * (opts.factor || 1);
   return new Promise((resolve) => {
@@ -116,6 +118,7 @@ export function waitReady(frame, kind, opts = {}) {
     };
     const onMsg = (e) => {
       const d = e.data;
+      // a `ready` also proves the frame has loaded (feed() may be called on a frame that loaded long ago)
       if (kind === 'live' && e.source === frame.contentWindow && d && d.ygg === YGG && d.kind === 'ready')
         finish({ ok: true, ms: t0 == null ? 0 : Math.round(performance.now() - t0) });
     };
@@ -135,7 +138,7 @@ export function waitReady(frame, kind, opts = {}) {
     };
     // a live stage may have said ready before we listened: hello again until it answers
     const hello = setInterval(() => {
-      if (kind === 'live' && t0 != null) frame.contentWindow.postMessage({ ygg: YGG, kind: 'hello' }, '*');
+      if (kind === 'live' && frame.contentWindow) frame.contentWindow.postMessage({ ygg: YGG, kind: 'hello' }, '*');
     }, 400);
     window.addEventListener('message', onMsg);
     frame.addEventListener('load', onLoad);

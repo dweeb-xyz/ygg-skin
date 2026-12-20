@@ -1,0 +1,8 @@
+{
+ "base": "template",
+ "expect": [
+  "drawn.no-handlers"
+ ],
+ "also": [],
+ "why": "an onclick= attribute in a drawn stage"
+}

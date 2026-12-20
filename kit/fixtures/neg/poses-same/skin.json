@@ -1,0 +1,35 @@
+{
+  "id": "template",
+  "name": "Template",
+  "version": "1.0.0",
+  "interface": ">=1.0 <2",
+  "kind": "drawn",
+  "slots": {
+    "presence": "stage/presence.html"
+  },
+  "looks": [
+    {
+      "id": "plain",
+      "name": "Plain"
+    }
+  ],
+  "themes": {
+    "plain": "themes/plain.json"
+  },
+  "words": "words.json",
+  "preview": "preview.webp",
+  "channels": [
+    "state"
+  ],
+  "poses": [
+    "working",
+    "delegating",
+    "done",
+    "error",
+    "needs",
+    "in",
+    "out",
+    "listening",
+    "speaking"
+  ]
+}

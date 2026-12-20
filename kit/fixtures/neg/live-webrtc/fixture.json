@@ -1,0 +1,7 @@
+{
+ "base": "live-ok",
+ "expect": [
+  "live.no-webrtc"
+ ],
+ "why": "a live stage whose source names RTCPeerConnection"
+}

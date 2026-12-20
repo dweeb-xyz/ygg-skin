@@ -1,0 +1,7 @@
+{
+ "base": "live-ok",
+ "expect": [
+  "run.ready"
+ ],
+ "why": "a live stage that never says ready"
+}

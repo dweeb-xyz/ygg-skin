@@ -1,0 +1,7 @@
+{
+ "base": "template",
+ "expect": [
+  "run.looks"
+ ],
+ "why": "two looks, the stage ignores data-look: they render the same"
+}

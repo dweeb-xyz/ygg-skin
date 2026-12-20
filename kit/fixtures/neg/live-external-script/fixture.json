@@ -1,0 +1,10 @@
+{
+ "base": "live-ok",
+ "expect": [
+  "live.single-file"
+ ],
+ "also": [
+  "live.no-http"
+ ],
+ "why": "a live stage that loads a script from the network"
+}

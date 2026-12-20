@@ -1,0 +1,10 @@
+{
+ "base": "template",
+ "delete": [
+  "themes/plain.json"
+ ],
+ "expect": [
+  "files.exist"
+ ],
+ "why": "skin.json lists themes/plain.json, which is not in the pack"
+}

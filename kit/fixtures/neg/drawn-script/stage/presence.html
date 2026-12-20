@@ -1,0 +1,84 @@
+<!doctype html>
+<html data-kind="drawn" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>template presence</title>
+<style>
+/* the host writes --v (mouth) and --m (mic) every frame, and --subs/--needs; register them so they can animate */
+@property --v { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --m { syntax: "<number>"; inherits: true; initial-value: 0; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+svg { display: block; width: 100%; height: 100%; }
+
+/* one look ("plain"): the body colour per pose */
+:root { --body: #6aa3ff; --eye: #14213d; }
+[data-pose="working"]    { --body: #ffb84d; }
+[data-pose="delegating"] { --body: #ff9a5c; }
+[data-pose="done"]       { --body: #5fd38d; }
+[data-pose="in"]         { --body: #5fd3d3; }
+[data-pose="out"]        { --body: #5f8bd3; }
+[data-pose="error"]      { --body: #ff6b6b; }
+[data-pose="needs"]      { --body: #b58bff; }
+[data-pose="speaking"]   { --body: #7ee0a0; }
+[data-pose="listening"]  { --body: #ffd66b; }
+
+.body { fill: var(--body); transition: fill .2s; }
+.eye  { fill: var(--eye); }
+
+/* a pose = one group of marks shown: [data-pose=x] .p-x */
+.p { display: none; }
+[data-pose="working"]    .p-working,
+[data-pose="delegating"] .p-delegating,
+[data-pose="done"]       .p-done,
+[data-pose="in"]         .p-in,
+[data-pose="out"]        .p-out,
+[data-pose="error"]      .p-error,
+[data-pose="needs"]      .p-needs,
+[data-pose="listening"]  .p-listening { display: inline; }
+[data-pose="idle"] .p-idle, :root:not([data-pose]) .p-idle { display: inline; }
+[data-pose="speaking"] .p-idle { display: inline; }
+
+/* the mouth bar follows --v while speaking; at rest it is a thin line */
+.mouth { fill: var(--eye); transform-box: fill-box; transform-origin: center; transform: scaleY(0.15); }
+[data-pose="speaking"] .mouth { transform: scaleY(calc(0.15 + var(--v) * 2.2)); }
+[data-pose="speaking"][data-emo="happy"] .mouth, [data-pose="speaking"][data-emo="proud"] .mouth { rx: 9px; }
+
+/* the ring around the face listens: it breathes with the mic level */
+.ring { fill: none; stroke: var(--body); stroke-width: 4; opacity: 0; transform-box: fill-box; transform-origin: center; }
+[data-pose="listening"] .ring { opacity: .8; transform: scale(calc(1 + var(--m) * .25)); }
+
+/* sub-sessions working: up to three satellites, shown by --subs */
+.sat { fill: #ffe0c2; opacity: 0; }
+[data-pose="delegating"] .sat1 { opacity: clamp(0, calc(var(--subs, 0) - 0), 1); }
+[data-pose="delegating"] .sat2 { opacity: clamp(0, calc(var(--subs, 0) - 1), 1); }
+[data-pose="delegating"] .sat3 { opacity: clamp(0, calc(var(--subs, 0) - 2), 1); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .face { animation: breathe 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes breathe { 50% { transform: scale(1.025); } }
+}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 360 172" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle class="ring" cx="180" cy="86" r="62"/>
+  <circle class="sat sat1" cx="96"  cy="40" r="9"/>
+  <circle class="sat sat2" cx="270" cy="52" r="9"/>
+  <circle class="sat sat3" cx="250" cy="138" r="9"/>
+  <g class="face">
+    <circle class="body" cx="180" cy="86" r="52"/>
+    <g class="p p-idle">    <circle class="eye" cx="162" cy="76" r="6"/><circle class="eye" cx="198" cy="76" r="6"/></g>
+    <g class="p p-working"> <rect class="eye" x="154" y="74" width="16" height="4" rx="2"/><rect class="eye" x="190" y="74" width="16" height="4" rx="2"/></g>
+    <g class="p p-delegating"><circle class="eye" cx="162" cy="76" r="6"/><circle class="eye" cx="198" cy="76" r="6"/><rect x="170" y="62" width="20" height="3" rx="1.5" fill="#14213d"/></g>
+    <g class="p p-done">    <path d="M150 86 l12 12 l26 -28" stroke="#14213d" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="p p-in">      <path d="M180 62 v30 m-12 -12 l12 12 l12 -12" stroke="#14213d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="p p-out">     <path d="M180 94 v-30 m-12 12 l12 -12 l12 12" stroke="#14213d" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="p p-error">   <path d="M158 66 l44 36 m0 -36 l-44 36" stroke="#14213d" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+    <g class="p p-needs">   <circle class="eye" cx="162" cy="76" r="7"/><circle class="eye" cx="198" cy="76" r="7"/><path d="M166 56 q14 -10 28 0" stroke="#14213d" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+    <g class="p p-listening"><circle class="eye" cx="162" cy="76" r="8"/><circle class="eye" cx="198" cy="76" r="8"/></g>
+    <rect class="mouth" x="166" y="104" width="28" height="10" rx="5"/>
+  </g>
+</svg>
+<script>document.title="x"</script></body>
+</html>

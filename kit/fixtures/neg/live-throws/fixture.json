@@ -1,0 +1,7 @@
+{
+ "base": "live-ok",
+ "expect": [
+  "run.console"
+ ],
+ "why": "a live stage that throws while the story runs"
+}

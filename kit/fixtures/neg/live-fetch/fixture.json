@@ -1,0 +1,10 @@
+{
+ "base": "live-ok",
+ "expect": [
+  "run.network"
+ ],
+ "also": [
+  "run.console"
+ ],
+ "why": "a live stage that fetches (CSP connect-src blocks it; the kit sees the request and the console error)"
+}

@@ -1,0 +1,7 @@
+{
+ "base": "template",
+ "expect": [
+  "run.mouth"
+ ],
+ "why": "speaking: the mouth does not follow --v"
+}
