@@ -3,7 +3,7 @@
 This file is for an agent. Contract: `ygg-skin/contract/ygg-skin-1.md` (read §0, §1, §2, §3, §4.1 first). A skin is one git repo; `pack/` is exactly what ships
 (every file in it is hashed into `PACK.sha256`, wh## What the template is
 A drawn skin, one look (`plain`), two slots: **presence** (a face (SVG) whose colour and marks change per pose, a mouth bar that follows `--v`
-while speaking, a ring that follows `--m` while listening, satellites that follow `--subs` while delegating) and **home** (the small round figure of the roots bar,
+while speaking, a ring that follows `--m` while listening, satellites that follow `--subs` while delegating) and **home** (the small round figure in MAIN's bar,
 56 px). It passes `kit/ygg-skin check`. Start by copying this directory into your skin repo.
 
 ```

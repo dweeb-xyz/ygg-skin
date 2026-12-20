@@ -8,7 +8,7 @@ import { slotEntries, walkPack } from './pack.mjs';
 /** frame sizes per slot (CSS px): presence/home are a band, main is the whole portrait viewport */
 export const SIZES = {
   presence: [{ w: 360, h: 172 }, { w: 412, h: 260 }],
-  home: [{ w: 56, h: 56 }], // the small round figure of the roots bar and rows
+  home: [{ w: 56, h: 56 }], // the small round figure in MAIN's bar of the home screen (once)
   main: [{ w: 360, h: 640 }, { w: 412, h: 915 }],
 };
 /** two screenshots differ when more than MIN_DIFF of the frame's pixels change, or more than MIN_GRID of its 24x14 grid
