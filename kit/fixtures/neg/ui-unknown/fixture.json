@@ -1,0 +1,6 @@
+{
+ "base": "live-main",
+ "patch": { "skin.json": [ ["\"ui\": \"edge\"", "\"ui\": \"cozy\""] ] },
+ "expect": ["manifest.schema"],
+ "why": "ui names one of the app's built-in sets (plain | soft | edge); a pack cannot bring its own"
+}

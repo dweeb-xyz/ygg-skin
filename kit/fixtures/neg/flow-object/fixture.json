@@ -1,6 +1,6 @@
 {
  "base": "live-main",
- "patch": { "skin.json": [ ["\"flow\": \"main\"", "\"flow\": { \"start\": \"main\", \"list\": \"inner\" }"] ] },
+ "patch": { "skin.json": [ ["\"ui\": \"edge\"", "\"ui\": \"edge\",\n  \"flow\": { \"start\": \"main\", \"list\": \"inner\" }"] ] },
  "expect": ["manifest.schema"],
- "why": "flow is the string \"list\" | \"main\" (the app has two fixed flows); an object form is not part of the contract"
+ "why": "flow is retired; only its two old string values are still accepted (and ignored). An object form was never part of the contract"
 }

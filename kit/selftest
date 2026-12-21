@@ -79,7 +79,11 @@ for (const [name, dir] of Object.entries(bases))
     rmSync(join(dest, 'conformance.json'), { force: true });
     const r = await check(dest);
     const failed = r.doc ? r.doc.checks.filter((c) => !c.pass) : [];
-    report(r.code === 0 && r.doc?.pass === true, `pass: ${name}`, r.doc ? (failed.length ? failed.map((c) => `${c.name}: ${c.detail}`).join(' | ') : `${r.doc.checks.length} checks`) : 'check crashed: ' + r.out.slice(0, 200));
+    // `flow` is retired: the one base that still carries it (stageless) must pass WITH a warning row, every other base without one
+    const flowRow = r.doc ? r.doc.checks.find((c) => c.name === 'manifest.flow') : null;
+    const flowOk = name === 'stageless' ? !!flowRow && /^warning:/.test(flowRow.detail) : !flowRow;
+    if (!flowOk) failed.push({ name: 'manifest.flow', detail: name === 'stageless' ? 'no warning for the retired flow field' : 'unexpected flow row' });
+    report(r.code === 0 && r.doc?.pass === true && flowOk, `pass: ${name}`, r.doc ? (failed.length ? failed.map((c) => `${c.name}: ${c.detail}`).join(' | ') : `${r.doc.checks.length} checks`) : 'check crashed: ' + r.out.slice(0, 200));
   });
 // negatives
 for (const name of readdirSync(negDir).sort())

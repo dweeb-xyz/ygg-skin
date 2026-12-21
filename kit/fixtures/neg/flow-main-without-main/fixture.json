@@ -1,6 +1,0 @@
-{
- "base": "template",
- "patch": { "skin.json": [ ["\"kind\": \"drawn\",", "\"kind\": \"drawn\",\n  \"flow\": \"main\","] ] },
- "expect": ["manifest.consistent"],
- "why": "flow \"main\" (a root tap opens MAIN full screen) on a skin that has no main slot"
-}

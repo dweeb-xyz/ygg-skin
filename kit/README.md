@@ -47,7 +47,7 @@ pass. Given a skin *repo* (it has `pack/skin.json`) it also checks `PACK.sha256`
 | `--static` | static checks only |
 | `--no-write` / `--json` | do not write conformance.json / print the conformance document instead of lines |
 
-Check names (the part before `[`): `manifest.json|schema|interface|consistent`, `pack.files|sha256`, `budget.pack|stage`, `files.exist`,
+Check names (the part before `[`): `manifest.json|schema|interface|consistent` (`ui` is validated by the schema: plain | soft | edge), `manifest.flow` (a **warning**, shown as `warn`, never a failure: `flow` is retired and ignored), `pack.files|sha256`, `budget.pack|stage`, `files.exist`,
 `drawn.no-script|no-handlers|levels-marker|no-javascript-url|no-external|no-http|data-kind`, `live.single-file|no-http|no-webrtc`,
 `preview.size|format`, `themes`, `themes.unlisted`, `words`, `channels.text`,
 `run.stage` (a skin with no stage), `run.ready|poses|needs|error-badge|mouth|motion|perf|main.framing|story|network|console|looks|home`.

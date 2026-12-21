@@ -34,5 +34,5 @@
     "speaking"
   ],
   "recede": true,
-  "flow": "main"
+  "ui": "edge"
 }

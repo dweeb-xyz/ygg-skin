@@ -9,7 +9,7 @@ while speaking, a ring that follows `--m` while listening, satellites that follo
 ```
 PACK.sha256               written by `kit/ygg-skin pack .` — never by hand
 pack/                     exactly what ships
-  skin.json               manifest (contract/skin.schema.json): id, kind, slots, looks, themes + default, words, preview, channels, poses
+  skin.json               manifest (contract/skin.schema.json): id, kind, slots, looks, themes + default, `ui` (the app's UI set the skin wears: plain | soft | edge — a pack only names it), words, preview, channels, poses
   stage/presence.html     the presence slot: ONE html file, inline <style> + inline SVG, no script (stage/<slot>.html; live: <slot>.live.html)
   stage/home.html         the home slot: the 56 px round figure
   themes/plain.json       a world: id, desc, scheme, tone, ten colours, rule, tick (contract/theme.schema.json) — data, never CSS

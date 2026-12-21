@@ -73,7 +73,7 @@ async function checkOrRelease() {
   const rows = [];
   const say = (r) => {
     rows.push(r);
-    if (!flag('--json')) console.log(`${r.skipped ? 'skip' : r.pass ? 'ok  ' : 'FAIL'} ${r.name}${r.detail ? '  — ' + r.detail : ''}`);
+    if (!flag('--json')) console.log(`${r.skipped ? 'skip' : r.pass ? (r.warn ? 'warn' : 'ok  ') : 'FAIL'} ${r.name}${r.detail ? '  — ' + r.detail : ''}`);
   };
   if (t.repo && !t.packFile) say({ name: 'pack.sha256', pass: false, detail: 'no PACK.sha256 beside pack/ — run `kit/ygg-skin pack <repo>`' });
   for (const r of staticChecks(t.pack, { packFile: t.repo && t.packFile ? t.packFile : undefined })) say(r);

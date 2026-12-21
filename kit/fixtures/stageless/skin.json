@@ -11,5 +11,7 @@
   ],
   "default": "dusk",
   "words": "words.json",
-  "preview": "preview.webp"
+  "preview": "preview.webp",
+  "ui": "soft",
+  "flow": "main"
 }

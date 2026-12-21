@@ -166,8 +166,9 @@ export function staticChecks(dir, opts = {}) {
   for (const k of Object.keys(m.voice || {})) if (!looks.includes(k)) problems.push(`voice.${k} is not a look`);
   if (m.themes.length && !m.themes.includes(m.default)) problems.push(`default "${m.default}" is not one of themes`);
   if (m.recede && !m.slots.includes('main')) problems.push('"recede" is for the main slot');
-  if (m.flow === 'main' && !m.slots.includes('main')) problems.push('flow "main" needs the main slot');
   R('manifest.consistent', problems.length === 0, problems.join('; '));
+  // `flow` is retired (rev 5): accepted and ignored, so a warning, never a failure
+  if (m.flow !== undefined) rows.push({ name: 'manifest.flow', pass: true, warn: true, detail: 'warning: "flow" is retired — every skin walks root list → MAIN → sessions → session list → session; the field is ignored, drop it' });
 
   // the pack: every regular file of it ships and is hashed
   let all = [];
