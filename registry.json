@@ -2,9 +2,9 @@
   {
     "id": "blob",
     "repo": "dweeb-xyz/skin-blob",
-    "commit": "2476c679440e86e10ab956199fc742b25f54b58e",
-    "sha256": "a6cb490f4c7f6bd6b89d61cdd05bd4f99ebbb946dc6ce991e0ec4fdb72174596",
-    "version": "1.2.5",
+    "commit": "dbcdadcc05f55cd5601a5dc1fc5d36f6878c768d",
+    "sha256": "4e8aec9ac7e6fd1e4e590b8945c7b116e6a1393ffdd990db5bec5af890badce2",
+    "version": "1.2.6",
     "kind": "drawn",
     "interface": ">=1.0 <2"
   },
