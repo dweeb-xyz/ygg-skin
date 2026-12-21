@@ -1,0 +1,6 @@
+{
+ "base": "template",
+ "patch": { "stage/presence.html": [ ["<circle class=\"ring\"", "<circle data-levels class=\"ring\""] ] },
+ "expect": ["drawn.levels-marker"],
+ "why": "two elements marked data-levels (a stage may mark at most one)"
+}

@@ -84,6 +84,9 @@ export function drawnRules(html, label) {
   const handlers = [];
   for (const t of tags) for (const a of t.attrs) if (/^on[a-z]+$/.test(a.name)) handlers.push(`<${t.tag} ${a.name}=…>`);
   fail('drawn.no-handlers', handlers);
+  // §4.1: a drawn stage may mark at most one element data-levels (the host writes --v/--m there instead of on <html>)
+  const marked = tags.filter((t) => t.attrs.some((a) => a.name === 'data-levels'));
+  fail('drawn.levels-marker', marked.length > 1 ? [`${marked.length} elements have data-levels (at most 1)`] : []);
   const js = /j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:/i.test(raw) ? ['javascript:'] : [];
   fail('drawn.no-javascript-url', js);
 

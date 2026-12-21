@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>template presence</title>
 <style>
-/* the host writes --v (mouth) and --m (mic) every frame, and --subs/--needs; register them so they can animate */
+/* the host writes --v (mouth) and --m (mic) quantised to 1/64 — on the one element marked data-levels (the <svg> below: everything that
+   reads them is inside it), so a level change restyles that subtree, not the whole page — and --subs/--needs on <html>; register them so they can animate */
 @property --v { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --m { syntax: "<number>"; inherits: true; initial-value: 0; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
@@ -70,7 +71,7 @@ svg { display: block; width: 100%; height: 100%; }
 </style>
 </head>
 <body>
-<svg viewBox="0 0 360 172" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<svg data-levels viewBox="0 0 360 172" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <circle class="ring" cx="180" cy="86" r="62"/>
   <circle class="sat sat1" cx="96"  cy="40" r="9"/>
   <circle class="sat sat2" cx="270" cy="52" r="9"/>

@@ -116,12 +116,19 @@ export function applyDrawn(frame, s, o = {}) {
   }
 }
 
+/** §4.1: levels are written quantised to 1/64, on the one element marked data-levels if the stage has one (else on <html>),
+ *  and a write whose value did not change is skipped */
+export const LEVEL_STEPS = 64;
+export const quantiseLevel = (x) => Math.round(Math.min(1, Math.max(0, x)) * LEVEL_STEPS) / LEVEL_STEPS;
 export function setLevels(frame, kind, mouth, mic) {
   if (kind === 'drawn') {
-    const st = root(frame)?.style;
-    if (!st) throw new Error('frame document not reachable');
-    st.setProperty('--v', String(mouth));
-    st.setProperty('--m', String(mic));
+    const html = root(frame);
+    if (!html) throw new Error('frame document not reachable');
+    const st = (html.querySelector('[data-levels]') || html).style;
+    for (const [k, v] of [['--v', quantiseLevel(mouth)], ['--m', quantiseLevel(mic)]]) {
+      const s = String(v);
+      if (st.getPropertyValue(k) !== s) st.setProperty(k, s);
+    }
   } else frame.contentWindow.postMessage({ ygg: YGG, kind: 'levels', mouth, mic }, '*');
 }
 

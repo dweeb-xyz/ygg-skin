@@ -1,0 +1,6 @@
+{
+ "base": "template",
+ "patch": { "stage/presence.html": [ ["<svg data-levels viewBox", "<svg viewBox"], ["<circle class=\"ring\"", "<circle data-levels class=\"ring\""] ] },
+ "expect": ["run.mouth[plain 360x172]", "run.mouth[plain 412x260]"],
+ "why": "data-levels sits on the ring only, but the mouth reads --v outside that element's subtree: it never moves"
+}
