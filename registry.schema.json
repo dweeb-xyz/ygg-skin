@@ -10,6 +10,7 @@
     "additionalProperties": false,
     "properties": {
       "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$" },
+      "name": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S", "description": "optional: the pack's display name (skin.json name); a host without it shows the id" },
       "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
       "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
       "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "the pack id: sha256 of PACK.sha256" },

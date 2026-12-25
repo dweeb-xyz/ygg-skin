@@ -150,7 +150,7 @@ async function checkOrRelease() {
   if (release && failed === 0) {
     const commit = spawnSync('git', ['-C', t.repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
     const slug = spawnSync('git', ['-C', t.repo, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout.trim().replace(/^.*[:/]([^/:]+\/[^/]+?)(\.git)?$/, '$1');
-    const line = { id: manifest.id, repo: slug || '<owner>/<repo>', commit, sha256: id, version: manifest.version, kind: manifest.kind, interface: manifest.interface };
+    const line = { id: manifest.id, name: manifest.name, repo: slug || '<owner>/<repo>', commit, sha256: id, version: manifest.version, kind: manifest.kind, interface: manifest.interface };
     console.log('\nregistry line (add it to ygg-skin/registry.json in a reviewed commit):\n' + JSON.stringify(line, null, 2));
     console.log(`\nnext: commit conformance.json, then \`git tag v${manifest.version}\` on the commit above (the pack bytes at it are the ones hashed) and push both.`);
   }

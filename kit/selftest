@@ -110,11 +110,11 @@ const sync = () => {
     const reg = JSON.parse(readFileSync(resolve(here, '../registry.json'), 'utf8'));
     const rs = JSON.parse(readFileSync(resolve(here, '../registry.schema.json'), 'utf8'));
     const line = { id: 'x1', repo: 'o/skin-x', commit: 'a'.repeat(40), sha256: 'b'.repeat(64), version: '1.0.0', kind: 'drawn', interface: '>=1.0 <2' };
-    const bad = [{ ...line, kind: 'both' }, { ...line, looks: ['a'] }, { ...line, commit: 'abc' }];
+    const bad = [{ ...line, kind: 'both' }, { ...line, looks: ['a'] }, { ...line, commit: 'abc' }, { ...line, name: 'x'.repeat(41) }, { ...line, name: ' ' }];
     const e1 = validate(rs, reg);
-    const e2 = validate(rs, [line]);
+    const e2 = validate(rs, [line, { ...line, name: 'Mímir' }]);
     const e3 = bad.map((b) => validate(rs, [b]).length);
-    report(!e1.length && !e2.length && e3.every((n) => n > 0), 'registry.json + registry.schema.json', e1.concat(e2).slice(0, 2).join('; ') || `${reg.length} lines valid; a good line passes, 3 bad lines fail`);
+    report(!e1.length && !e2.length && e3.every((n) => n > 0), 'registry.json + registry.schema.json', e1.concat(e2).slice(0, 2).join('; ') || `${reg.length} lines valid; a good line passes with and without a name, ${bad.length} bad lines fail`);
   } catch (e) {
     report(false, 'registry.json + registry.schema.json', String(e.message));
   }

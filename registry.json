@@ -1,6 +1,7 @@
 [
   {
     "id": "blob",
+    "name": "Mochi",
     "repo": "dweeb-xyz/skin-blob",
     "commit": "74a11972269c47f533dc9e3f6fa7bae838c688b9",
     "sha256": "906dce64bebb481167cc7613559581ee39927eeb2a4e49652a52681c5ca6282a",
@@ -10,6 +11,7 @@
   },
   {
     "id": "yggdrasil",
+    "name": "yggdrasil",
     "repo": "dweeb-xyz/skin-yggdrasil",
     "commit": "d62a501c423a9f5743c21ba917c5477abb96e308",
     "sha256": "d666f566e2d168dc0668216bddbb910f2cddb9d086bacd570f05ad62c054e078",
@@ -19,6 +21,7 @@
   },
   {
     "id": "vanta",
+    "name": "Vanta",
     "repo": "dweeb-xyz/skin-vanta",
     "commit": "19d64606111d8bfe554cba0608caf6c92c44b62c",
     "sha256": "a876d7e1ff1ba18a621af46073b6c1d5f0396e74216192be280bfe4125d77291",
