@@ -3,8 +3,8 @@
  "patch": {
   "stage/presence.live.html": [
    [
-    "else if (d.kind === 'levels') {",
-    "else if (d.kind === 'levels') { st.open = d.shape.open;"
+    "st.mouth = d.mouth || 0; st.mic = d.mic || 0;",
+    "st.mouth = d.mouth || 0; st.mic = d.mic || 0; st.open = d.shape.open;"
    ]
   ]
  },

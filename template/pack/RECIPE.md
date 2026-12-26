@@ -64,7 +64,7 @@ checks that the looks render differently from each other.
 
 ## Live skins (three.js etc.)
 A different kind (`"kind": "live"`): one HTML file per slot, `stage/<slot>.live.html`, with inline script, fed by `postMessage` (§4.2: `hello {slot,w,h,motion}`,
-`snap`, `mood {emo,stance,weights,face?}`, `levels {mouth,mic,shape?}`; draw right without the two optional ones, contract §4.2), never text, ≤ 16 MB, `ready` ≤ 3 s after `load`, and `perf {fps}` once a second.
+`snap`, `mood {emo,stance,weights}`, `levels`), never text, ≤ 16 MB, `ready` ≤ 3 s after `load`, and `perf {fps}` once a second.
 See `kit/fixtures/live-ok/` (a presence stage) and `kit/fixtures/live-main/` (a full-screen main stage, `slots: ["main"]`, `"recede": true`) for the
 smallest working stages. No network, no WebRTC. A **main** stage is a portrait page (360×640…412×915): subject in the upper
 half, the lower half calm and dark (the kit measures it), ≥ 15 fps. A skin that claims `home` gets its 56 px stage; one that does not gets the app's own badge.
