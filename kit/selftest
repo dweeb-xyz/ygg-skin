@@ -144,7 +144,7 @@ const sync = () => {
 const schemaCheck = async () => {
   try {
     const { validate } = await import('./lib/jsonschema.mjs');
-    const { liveSnap } = await import('./feeder/feed.js');
+    const { liveSnap, liveMood } = await import('./feeder/feed.js');
     const root = JSON.parse(readFileSync(resolve(here, '../contract/messages.schema.json'), 'utf8'));
     const story = JSON.parse(readFileSync(join(here, '../contract/story.json'), 'utf8'));
     const errs = [];
@@ -152,9 +152,21 @@ const schemaCheck = async () => {
       const snap = { ...st.snap, look: 'x' };
       errs.push(...validate(root, snap).map((e) => `${st.name}@${st.at}: ${e}`));
       errs.push(...validate(root, liveSnap(snap), '#/$defs/liveSnap').map((e) => `live ${st.name}@${st.at}: ${e}`));
+      if (liveSnap(snap).mood.face !== snap.mood.face || liveMood(snap, st.weights).face !== snap.mood.face) errs.push(`the feeder loses face at ${st.name}@${st.at}`);
     }
     const lv = { ygg: 'skin/1', kind: 'levels', mouth: 0.5, mic: 0 };
     errs.push(...validate(root, lv, '#/$defs/liveLevels'));
+    // 1.1: `mood.face` and `levels.shape` are optional — the messages of a 1.0 host (above) stay valid, a 1.1 host's are valid, bad values are not
+    const shape = { open: 0.5, wide: 0, round: 1, closed: 0 };
+    const mood = { ygg: 'skin/1', kind: 'mood', emo: 'calm', stance: null, weights: { calm: 1 } };
+    const snap = liveSnap({ ...story.steps[0].snap, look: 'x' });
+    const forms = (face) => [['mood', '#/$defs/liveMood', { ...mood, face }], ['snap', '#/$defs/liveSnap', { ...snap, mood: { ...snap.mood, face } }]];
+    for (const [what, at, msg] of [['1.0 mood', '#/$defs/liveMood', mood], ...forms('sad'), ['levels+shape', '#/$defs/liveLevels', { ...lv, shape }]]) errs.push(...validate(root, msg, at).map((e) => `${what}: ${e}`));
+    const refused = [...forms('Sad!'), ...forms(''), ...forms(3), ['shape over 1', '#/$defs/liveLevels', { ...lv, shape: { ...shape, open: 2 } }], ['shape without closed', '#/$defs/liveLevels', { ...lv, shape: { open: 0, wide: 0, round: 0 } }]];
+    for (const [what, at, msg] of refused) if (!validate(root, msg, at).length) errs.push(`a bad ${what} passed`);
+    for (const v of story.shapes.values) errs.push(...validate(root, { ...lv, shape: v }, '#/$defs/liveLevels'));
+    if (story.shapes.values.length !== story.tracks.mouth.values.length || story.shapes.from !== story.tracks.mouth.from) errs.push('shapes do not sit on the mouth track');
+    if (!story.steps.some((x) => x.snap.mood.face && x.snap.mood.face !== x.snap.mood.emo)) errs.push('the story shows no face word beyond the seven');
     for (const [k, t] of Object.entries(story.tracks)) if (t.values.some((v) => v < 0 || v > 1)) errs.push(`track ${k} leaves 0..1`);
     report(errs.length === 0, 'story + live message vs messages.schema.json', errs.slice(0, 3).join('; ') || `${story.steps.length} snapshots valid`);
   } catch (e) {

@@ -1,0 +1,15 @@
+{
+ "base": "live-ok",
+ "patch": {
+  "stage/presence.live.html": [
+   [
+    "else if (d.kind === 'levels') {",
+    "else if (d.kind === 'levels') { st.open = d.shape.open;"
+   ]
+  ]
+ },
+ "expect": [
+  "run.console"
+ ],
+ "why": "a live stage that cannot do without the optional 1.1 `levels.shape`: a 1.0 host sends none, and it throws"
+}

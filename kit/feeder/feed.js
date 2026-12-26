@@ -72,7 +72,7 @@ export function liveSnap(s) {
     needs: !!s.needs,
     kbd: !!s.kbd,
     voice: { speaking: !!s.voice.speaking, listening: !!s.voice.listening, link: s.voice.link },
-    mood: { emo: s.mood.emo ?? null, stance: s.mood.stance ?? null },
+    mood: { emo: s.mood.emo ?? null, stance: s.mood.stance ?? null, ...(s.mood.face ? { face: s.mood.face } : {}) },
     counts: { subs: s.counts.subs, needs: s.counts.needs },
   };
 }
@@ -80,7 +80,7 @@ export function liveSnap(s) {
 /** the `mood` message (§4.2): the feeling and its weights over the seven feelings */
 export function liveMood(s, weights) {
   const emo = s.mood.emo ?? null;
-  return { ygg: YGG, kind: 'mood', emo, stance: s.mood.stance ?? null, weights: weights || (emo ? { [emo]: 1 } : {}) };
+  return { ygg: YGG, kind: 'mood', emo, stance: s.mood.stance ?? null, weights: weights || (emo ? { [emo]: 1 } : {}), ...(s.mood.face ? { face: s.mood.face } : {}) };
 }
 
 /** the `hello` message (§4.2) */
@@ -120,7 +120,8 @@ export function applyDrawn(frame, s, o = {}) {
  *  and a write whose value did not change is skipped */
 export const LEVEL_STEPS = 64;
 export const quantiseLevel = (x) => Math.round(Math.min(1, Math.max(0, x)) * LEVEL_STEPS) / LEVEL_STEPS;
-export function setLevels(frame, kind, mouth, mic) {
+/** `shape` (1.1, optional, live only): {open, wide, round, closed} */
+export function setLevels(frame, kind, mouth, mic, shape) {
   if (kind === 'drawn') {
     const html = root(frame);
     if (!html) throw new Error('frame document not reachable');
@@ -129,7 +130,7 @@ export function setLevels(frame, kind, mouth, mic) {
       const s = String(v);
       if (st.getPropertyValue(k) !== s) st.setProperty(k, s);
     }
-  } else frame.contentWindow.postMessage({ ygg: YGG, kind: 'levels', mouth, mic }, '*');
+  } else frame.contentWindow.postMessage({ ygg: YGG, kind: 'levels', mouth, mic, ...(shape ? { shape } : {}) }, '*');
 }
 
 /** o = { slot, motion } (written on a drawn stage; a live stage got them in `hello`) */
@@ -263,7 +264,7 @@ export function feed(frame, kind, story, opts = {}) {
         guard(() => applySnap(frame, kind, snap, o));
         if (kind === 'live') {
           // a `mood` message on every change of feeling (§4.2)
-          const key = `${snap.mood.emo}|${snap.mood.stance}`;
+          const key = `${snap.mood.emo}|${snap.mood.stance}|${snap.mood.face || ''}`;
           if (key !== lastMood) {
             lastMood = key;
             guard(() => frame.contentWindow.postMessage(liveMood(snap, st.weights), '*'));
@@ -276,17 +277,18 @@ export function feed(frame, kind, story, opts = {}) {
       // (live: one `levels` message each, at least every 40 ms while non-zero, one zero after; drawn: the latest value)
       const slotNow = Math.floor(t / stepMs);
       const due = [];
-      for (let k = lastSlot + 1; k <= slotNow && due.length < 200; k++) due.push([rnd2(at(story.tracks.mouth, k)), rnd2(at(story.tracks.mic, k))]);
+      // `shapes` (1.1) rides the voice's own samples: absent outside them, as from a host that sends none
+      for (let k = lastSlot + 1; k <= slotNow && due.length < 200; k++) due.push([rnd2(at(story.tracks.mouth, k)), rnd2(at(story.tracks.mic, k)), at(story.shapes, k) || undefined]);
       if (due.length) {
         lastSlot = Math.min(slotNow, lastSlot + due.length);
         if (kind === 'drawn') guard(() => setLevels(frame, kind, ...due[due.length - 1]));
         else
-          for (const [v, m] of due) {
+          for (const [v, m, shape] of due) {
             if (v || m) {
-              guard(() => setLevels(frame, kind, v, m));
+              guard(() => setLevels(frame, kind, v, m, shape));
               sentZero = false;
             } else if (!sentZero) {
-              guard(() => setLevels(frame, kind, 0, 0)); // one zero after
+              guard(() => setLevels(frame, kind, 0, 0, shape)); // one zero after
               sentZero = true;
             }
           }
