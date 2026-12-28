@@ -28,5 +28,15 @@
     "version": "1.5.0",
     "kind": "live",
     "interface": ">=1.0 <2"
+  },
+  {
+    "id": "akari",
+    "name": "Akari",
+    "repo": "dweeb-xyz/skin-akari",
+    "commit": "39adbdc294418a56b5d1ed65ce956ca918dde02c",
+    "sha256": "bfeea7d47673a1321e3ac12bae3f02226aff122c2eba80d5f6fd0e3f3e223732",
+    "version": "1.0.0",
+    "kind": "live",
+    "interface": ">=1.0 <2"
   }
 ]
