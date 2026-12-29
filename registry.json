@@ -33,9 +33,9 @@
     "id": "akari",
     "name": "Akari",
     "repo": "dweeb-xyz/skin-akari",
-    "commit": "6f7811db7b04ba84afa2d6232c6e71e2ff72f915",
-    "sha256": "03cec8cfda478b7db09ee4c9cf5a6c7c756bb700b030b8a37d13e553844f28cd",
-    "version": "1.1.0",
+    "commit": "b40b43a42853e85e06cbd747a6137ae51655e3c0",
+    "sha256": "b6cacc300e4ac1c7507cf035aad7d1950a299c1c1ad161f1e34d45c914464603",
+    "version": "2.0.0",
     "kind": "live",
     "interface": ">=1.0 <2"
   }
