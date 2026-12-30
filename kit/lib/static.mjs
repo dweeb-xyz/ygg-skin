@@ -8,8 +8,8 @@ import { validate } from './jsonschema.mjs';
 import { packDir, safePath, slotEntries, themeEntries } from './pack.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const INTERFACE = '1.1';
-export const KIT_VERSION = '1.1.0';
+export const INTERFACE = '1.2';
+export const KIT_VERSION = '1.2.0';
 /** budgets (spec §1, §2): decimal KB/MB, so a pack that passes here passes a host that counts either way */
 export const BUDGET = { drawn: 300_000, live: 16_000_000, plain: 0, preview: 200_000 };
 /** the whole pack (every file of pack/) may not exceed this, by kind */

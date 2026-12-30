@@ -84,7 +84,7 @@ export function liveMood(s, weights) {
 }
 
 /** the `hello` message (§4.2) */
-export const liveHello = (o = {}) => ({ ygg: YGG, kind: 'hello', slot: o.slot || 'presence', w: o.w || 360, h: o.h || 172, motion: o.motion || 'full' });
+export const liveHello = (o = {}) => ({ ygg: YGG, kind: 'hello', slot: o.slot || 'presence', w: o.w || 360, h: o.h || 172, motion: o.motion || 'full', ...(o.theme ? { theme: o.theme } : {}) });
 
 const root = (frame) => frame.contentDocument && frame.contentDocument.documentElement;
 

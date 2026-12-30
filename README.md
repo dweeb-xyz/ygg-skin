@@ -13,7 +13,7 @@ contract/              what the app copies at a pin — nothing is generated fro
 kit/ygg-skin           pack · check · release      (see kit/README.md); feeder/, pack-hash.mjs + pack_hash.py, selftest
 template/              a skin repo that passes the kit: pack/ + PACK.sha256; template/pack/RECIPE.md tells an agent how
 registry.json          one line per released skin: { id, repo, commit, sha256 (pack id), version, kind, interface }
-VERSION                the contract version (1.0.0)
+VERSION                the contract version (1.2.0)
 ```
 
 A skin is its own git repo: `pack/` is exactly what ships, `PACK.sha256` (beside it) lists the hash of every file of `pack/`, and **the pack id is the

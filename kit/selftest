@@ -144,7 +144,7 @@ const sync = () => {
 const schemaCheck = async () => {
   try {
     const { validate } = await import('./lib/jsonschema.mjs');
-    const { liveSnap, liveMood } = await import('./feeder/feed.js');
+    const { liveHello, liveSnap, liveMood } = await import('./feeder/feed.js');
     const root = JSON.parse(readFileSync(resolve(here, '../contract/messages.schema.json'), 'utf8'));
     const story = JSON.parse(readFileSync(join(here, '../contract/story.json'), 'utf8'));
     const errs = [];
@@ -164,6 +164,10 @@ const schemaCheck = async () => {
     for (const [what, at, msg] of [['1.0 mood', '#/$defs/liveMood', mood], ...forms('sad'), ['levels+shape', '#/$defs/liveLevels', { ...lv, shape }]]) errs.push(...validate(root, msg, at).map((e) => `${what}: ${e}`));
     const refused = [...forms('Sad!'), ...forms(''), ...forms(3), ['shape over 1', '#/$defs/liveLevels', { ...lv, shape: { ...shape, open: 2 } }], ['shape without closed', '#/$defs/liveLevels', { ...lv, shape: { open: 0, wide: 0, round: 0 } }]];
     for (const [what, at, msg] of refused) if (!validate(root, msg, at).length) errs.push(`a bad ${what} passed`);
+    // 1.2: `hello.theme` is optional, and a theme id
+    for (const o of [{}, { theme: 'ink-night' }]) errs.push(...validate(root, liveHello(o), '#/$defs/liveHello').map((e) => `hello ${JSON.stringify(o)}: ${e}`));
+    if (liveHello({ theme: 'ink-night' }).theme !== 'ink-night' || 'theme' in liveHello()) errs.push('the feeder loses hello.theme');
+    for (const theme of ['Ink', '', 3, 'a b']) if (!validate(root, { ...liveHello(), theme }, '#/$defs/liveHello').length) errs.push(`a bad hello.theme passed: ${theme}`);
     for (const v of story.shapes.values) errs.push(...validate(root, { ...lv, shape: v }, '#/$defs/liveLevels'));
     if (story.shapes.values.length !== story.tracks.mouth.values.length || story.shapes.from !== story.tracks.mouth.from) errs.push('shapes do not sit on the mouth track');
     if (!story.steps.some((x) => x.snap.mood.face && x.snap.mood.face !== x.snap.mood.emo)) errs.push('the story shows no face word beyond the seven');
