@@ -8,10 +8,10 @@ import { validate } from './jsonschema.mjs';
 import { packDir, safePath, slotEntries, themeEntries } from './pack.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const INTERFACE = '1.2';
-export const KIT_VERSION = '1.2.0';
+export const INTERFACE = '1.3';
+export const KIT_VERSION = '1.3.0';
 /** budgets (spec §1, §2): decimal KB/MB, so a pack that passes here passes a host that counts either way */
-export const BUDGET = { drawn: 300_000, live: 16_000_000, plain: 0, preview: 200_000 };
+export const BUDGET = { drawn: 300_000, live: 16_000_000, plain: 0, preview: 200_000, wait: 24_000 };
 /** the whole pack (every file of pack/) may not exceed this, by kind */
 export const PACK_MAX = { plain: 1_000_000, drawn: 1_500_000, live: 20_000_000 };
 
@@ -192,6 +192,7 @@ export function staticChecks(dir, opts = {}) {
   const want = [...slotEntries(m).map((e) => e[1]), ...themeEntries(m).map((e) => e[1])];
   if (m.words) want.push(m.words);
   want.push(m.preview || 'preview.webp');
+  if (m.wait) want.push(m.wait);
   const missing = want.filter((p) => !all.includes(p));
   R('files.exist', missing.length === 0, missing.length ? 'missing: ' + missing.join(', ') : `${want.length} named files`);
   const have = (p) => all.includes(p);
@@ -215,6 +216,15 @@ export function staticChecks(dir, opts = {}) {
     const ratio = sz ? sz.w / sz.h : 0;
     R('preview.size', buf.length <= BUDGET.preview, `${buf.length} bytes (max ${BUDGET.preview})`);
     R('preview.format', !!sz && Math.abs(ratio - 1.5) <= 0.02, sz ? `${sz.w}×${sz.h} (3:2 wanted)` : 'not a .webp (RIFF/WEBP header)');
+  }
+
+  // the loading picture (1.3): one to three squares in a row, with an alpha channel (a VP8X file says so in its flags)
+  if (m.wait && have(m.wait)) {
+    const buf = readFileSync(join(dir, m.wait));
+    const sz = webpSize(buf);
+    const n = sz ? sz.w / sz.h : 0;
+    const alpha = buf.toString('latin1', 12, 16) === 'VP8X' && (buf[20] & 0x10) !== 0;
+    R('wait', buf.length <= BUDGET.wait && [1, 2, 3].includes(n) && alpha, sz ? `${buf.length} bytes (max ${BUDGET.wait}), ${sz.w}×${sz.h} (1–3 squares), ${alpha ? 'transparent' : 'NOT transparent'}` : 'not a .webp');
   }
 
   // themes: themes/<id>.json, shape = contract/theme.schema.json, id = the file name
